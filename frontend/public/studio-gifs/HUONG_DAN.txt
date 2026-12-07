@@ -1,0 +1,29 @@
+THÊM GIF MẶC ĐỊNH
+
+1. Chép file .gif vào thư mục public/keyboard-config/gifs/.
+   Dùng tên dễ đọc, ví dụ: song-mau.gif. Mỗi GIF tối đa 40 MB và 16 triệu điểm ảnh.
+2. Chạy npm run keyboard:gifs rồi tải lại trang cấu hình.
+   Danh sách cũng tự cập nhật khi chạy npm run dev hoặc npm run build.
+3. Có thể thêm tên tiếng Việt, mô tả và từ khóa trong metadata.json.
+   Khóa là tên file chính xác; mỗi mục gồm title, description, tags và models.
+   models: ["win60he"] chỉ hiện trên WIN60HE (61 phím).
+   models: ["aula-f75"] chỉ hiện trên F75 (80 phím).
+   models: ["aula-s75-pro"] chỉ hiện trên S75 Pro (80 phím, RGB trên phím qua USB).
+   Chỉ khai báo nhiều model khi GIF đã được thiết kế và kiểm tra cho từng model.
+   Nếu thiếu models hoặc thiếu metadata, mặc định chỉ hiện trên WIN60HE để giữ tương thích với thư viện cũ; không tự hiện trên F75 hoặc S75 Pro.
+   Ví dụ thêm GIF F75:
+   "f75-song-mau.gif": { "title": "Sóng màu F75", "models": ["aula-f75"], "tags": ["sóng màu"] }
+   Ví dụ thêm GIF S75 Pro:
+   "s75-pro-song-mau.gif": { "title": "Sóng màu S75 Pro", "models": ["aula-s75-pro"], "tags": ["sóng màu"] }
+
+Khung WIN60HE: 900 × 300 px, tỉ lệ 3:1, 61 phím.
+Khung F75: 900 × 341 px, 80 phím, có thêm hàng F và cụm mũi tên.
+Khung S75 Pro: 900 × 341 px, 80 phím; khác bố cục F75, có Ctrl phải, Home và End.
+Tải PNG và prompt đúng model tại Hướng dẫn & tài nguyên trong Keyboard Studio.
+File PNG F75: public/keyboard-config/aula-f75-grid-900x341.png.
+File PNG S75 Pro: public/keyboard-config/aula-s75-pro-grid-900x341.png.
+Khung S75 Pro dùng cho RGB trên phím; chưa hỗ trợ tải GIF lên màn hình LCD.
+Dùng nền tối, không có chữ tên phím; bỏ lớp viền tham chiếu khi xuất GIF.
+Khi xóa hoặc đổi tên GIF, chạy lại npm run keyboard:gifs.
+Chọn GIF chỉ mở phần xem trước. Bấm Phát lên bàn phím để phát qua USB.
+GIF vẫn cần giữ trang mở; hiệu ứng phần cứng có nút Lưu vào bàn phím riêng.

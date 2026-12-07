@@ -1,0 +1,692 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "filename": "AULA_F75_02_Space_Invaders_GIF_Light.gif",
+      "title": "Xâm lăng không gian",
+      "description": "Hiệu ứng Space Invaders chủ đề trò chơi bắn phi thuyền pixel cho bàn phím AULA F75.",
+      "tags": [
+        "Space Invaders",
+        "pixel",
+        "game",
+        "AULA F75"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 116077,
+      "models": [
+        "aula-f75"
+      ]
+    },
+    {
+      "filename": "AULA_F75_03_Domino_Cascade_GIF_Light.gif",
+      "title": "Domino dây chuyền",
+      "description": "Hiệu ứng Domino Cascade với các phím sáng nối tiếp như chuỗi domino cho bàn phím AULA F75.",
+      "tags": [
+        "Domino Cascade",
+        "domino",
+        "chuyển động",
+        "AULA F75"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 226386,
+      "models": [
+        "aula-f75"
+      ]
+    },
+    {
+      "filename": "AULA_F75_04_Fire_and_Ice_GIF_Light.gif",
+      "title": "Lửa và băng",
+      "description": "Hiệu ứng Fire and Ice kết hợp hai tông màu nóng và lạnh cho bàn phím AULA F75.",
+      "tags": [
+        "Fire and Ice",
+        "lửa",
+        "băng",
+        "AULA F75"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 292226,
+      "models": [
+        "aula-f75"
+      ]
+    },
+    {
+      "filename": "AULA_F75_12_Thunderbolt_GIF_Light.gif",
+      "title": "Tia sét",
+      "description": "Hiệu ứng Thunderbolt mô phỏng tia sét cho bàn phím AULA F75.",
+      "tags": [
+        "Thunderbolt",
+        "tia sét",
+        "sấm sét",
+        "AULA F75"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 185840,
+      "models": [
+        "aula-f75"
+      ]
+    },
+    {
+      "filename": "AULA_F75_14_Neon_Butterfly_GIF_Light.gif",
+      "title": "Bướm neon",
+      "description": "Hiệu ứng Neon Butterfly chủ đề cánh bướm neon cho bàn phím AULA F75.",
+      "tags": [
+        "Neon Butterfly",
+        "neon",
+        "cánh bướm",
+        "AULA F75"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 295780,
+      "models": [
+        "aula-f75"
+      ]
+    },
+    {
+      "filename": "AULA_F75_15_Cosmic_Portal_GIF_Light.gif",
+      "title": "Cổng không gian",
+      "description": "Hiệu ứng Cosmic Portal chủ đề cổng không gian vũ trụ cho bàn phím AULA F75.",
+      "tags": [
+        "Cosmic Portal",
+        "vũ trụ",
+        "cổng không gian",
+        "AULA F75"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 436873,
+      "models": [
+        "aula-f75"
+      ]
+    },
+    {
+      "filename": "AULA_F75_16_Heartbeat_ECG_V4.gif",
+      "title": "Nhịp tim ECG",
+      "description": "Hiệu ứng xoắn ốc trắng, trái tim đỏ nhịp đập và đường điện tâm đồ màu hồng cho bàn phím AULA F75.",
+      "tags": [
+        "Heartbeat ECG",
+        "trái tim",
+        "nhịp tim",
+        "xoắn ốc",
+        "ECG",
+        "AULA F75"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 828251,
+      "models": [
+        "aula-f75"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_16_Heartbeat_ECG_V4.gif",
+      "title": "Nhịp tim ECG",
+      "description": "Hiệu ứng xoắn ốc trắng, trái tim đỏ nhịp đập và đường điện tâm đồ màu hồng cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Heartbeat ECG",
+        "trái tim",
+        "nhịp tim",
+        "xoắn ốc",
+        "ECG",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 1922263,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_17_Neon_Serpent.gif",
+      "title": "Rắn neon",
+      "description": "Hiệu ứng Neon Serpent chủ đề rắn neon cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Neon Serpent",
+        "rắn",
+        "neon",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 1931512,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_18_Aurora_Borealis.gif",
+      "title": "Cực quang",
+      "description": "Hiệu ứng Aurora Borealis chủ đề cực quang cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Aurora Borealis",
+        "cực quang",
+        "ánh sáng",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 2282566,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_19_Matrix_Rain.gif",
+      "title": "Mưa ma trận",
+      "description": "Hiệu ứng Matrix Rain chủ đề mưa ma trận cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Matrix Rain",
+        "ma trận",
+        "mưa",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 2250993,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_20_Supernova.gif",
+      "title": "Siêu tân tinh",
+      "description": "Hiệu ứng Supernova chủ đề siêu tân tinh cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Supernova",
+        "siêu tân tinh",
+        "vũ trụ",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 1689980,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_21_Fire_and_Ice.gif",
+      "title": "Lửa và băng",
+      "description": "Hiệu ứng Fire and Ice chủ đề lửa và băng cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Fire and Ice",
+        "lửa",
+        "băng",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 1690677,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_22_Sakura_Bloom.gif",
+      "title": "Hoa anh đào nở",
+      "description": "Hiệu ứng Sakura Bloom chủ đề hoa anh đào nở cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Sakura Bloom",
+        "hoa anh đào",
+        "hoa nở",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 1531892,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_23_Thunderstorm.gif",
+      "title": "Bão sấm sét",
+      "description": "Hiệu ứng Thunderstorm chủ đề bão sấm sét cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Thunderstorm",
+        "bão",
+        "sấm sét",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 1950187,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_24_Pixel_Invader.gif",
+      "title": "Kẻ xâm lăng pixel",
+      "description": "Hiệu ứng Pixel Invader chủ đề kẻ xâm lăng pixel cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Pixel Invader",
+        "pixel",
+        "game",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 1057418,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_25_Ocean_Tide.gif",
+      "title": "Thủy triều đại dương",
+      "description": "Hiệu ứng Ocean Tide chủ đề thủy triều đại dương cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Ocean Tide",
+        "thủy triều",
+        "đại dương",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 2175575,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "AULA_S75_PRO_26_Fireworks_Festival.gif",
+      "title": "Lễ hội pháo hoa",
+      "description": "Hiệu ứng Fireworks Festival chủ đề lễ hội pháo hoa cho bàn phím AULA S75 Pro.",
+      "tags": [
+        "Fireworks Festival",
+        "pháo hoa",
+        "lễ hội",
+        "AULA S75 Pro"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 2053199,
+      "models": [
+        "aula-s75-pro"
+      ]
+    },
+    {
+      "filename": "cau-vong.gif",
+      "title": "Cầu vồng",
+      "description": "Dải màu chuyển động phủ toàn bộ bàn phím.",
+      "tags": [
+        "màu sắc",
+        "chuyển động"
+      ],
+      "width": 150,
+      "height": 50,
+      "bytes": 183327,
+      "models": [
+        "win60he",
+        "mad60-he-v2",
+        "hero68-he",
+        "gravastar-k1",
+        "mad60-he",
+        "win60-se",
+        "aula-f75-max",
+        "leobog-hi75c-pro"
+      ]
+    },
+    {
+      "filename": "Cyber_Heartbeat_V2_AULA_F75_Infinite.gif",
+      "title": "Nhịp tim cyber V2 vô hạn",
+      "description": "Hiệu ứng Cyber Heartbeat V2 Infinite chủ đề nhịp tim công nghệ cho bàn phím AULA F75.",
+      "tags": [
+        "Cyber Heartbeat",
+        "Infinite",
+        "nhịp tim",
+        "công nghệ",
+        "AULA F75"
+      ],
+      "width": 900,
+      "height": 341,
+      "bytes": 7190465,
+      "models": [
+        "aula-f75"
+      ]
+    },
+    {
+      "filename": "Cyber_Heartbeat_V2_HERO68_HE_Infinite.gif",
+      "title": "Nhịp tim cyber V2 vô hạn",
+      "description": "Hiệu ứng Cyber Heartbeat V2 Infinite chủ đề nhịp tim công nghệ cho bàn phím HERO68 HE.",
+      "tags": [
+        "Cyber Heartbeat",
+        "Infinite",
+        "nhịp tim",
+        "công nghệ",
+        "HERO68 HE"
+      ],
+      "width": 900,
+      "height": 281,
+      "bytes": 5737996,
+      "models": [
+        "hero68-he"
+      ]
+    },
+    {
+      "filename": "Cyber_Heartbeat_V2_WIN60_HE_Infinite.gif",
+      "title": "Nhịp tim cyber V2 vô hạn",
+      "description": "Hiệu ứng Cyber Heartbeat V2 Infinite chủ đề nhịp tim công nghệ cho bàn phím WIN60 HE.",
+      "tags": [
+        "Cyber Heartbeat",
+        "Infinite",
+        "nhịp tim",
+        "công nghệ",
+        "WIN60 HE"
+      ],
+      "width": 900,
+      "height": 300,
+      "bytes": 3208432,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "HERO68_HE_05_Ocean_Tide.gif",
+      "title": "Thủy triều đại dương",
+      "description": "Hiệu ứng Ocean Tide chủ đề thủy triều đại dương cho bàn phím HERO68 HE.",
+      "tags": [
+        "Ocean Tide",
+        "thủy triều",
+        "đại dương",
+        "HERO68 HE"
+      ],
+      "width": 900,
+      "height": 281,
+      "bytes": 4009853,
+      "models": [
+        "hero68-he"
+      ]
+    },
+    {
+      "filename": "HERO68_HE_Cyber_Heartbeat_V2.gif",
+      "title": "Nhịp tim cyber V2",
+      "description": "Hiệu ứng Cyber Heartbeat V2 chủ đề nhịp tim công nghệ cho bàn phím HERO68 HE.",
+      "tags": [
+        "Cyber Heartbeat",
+        "nhịp tim",
+        "công nghệ",
+        "HERO68 HE"
+      ],
+      "width": 900,
+      "height": 281,
+      "bytes": 5236685,
+      "models": [
+        "hero68-he"
+      ]
+    },
+    {
+      "filename": "HERO68_HE_HeartBeat_ECG.gif",
+      "title": "Nhịp tim ECG",
+      "description": "Hiệu ứng Heartbeat ECG chủ đề nhịp tim và điện tâm đồ cho bàn phím HERO68 HE.",
+      "tags": [
+        "Heartbeat ECG",
+        "trái tim",
+        "nhịp tim",
+        "ECG",
+        "HERO68 HE"
+      ],
+      "width": 900,
+      "height": 281,
+      "bytes": 4053256,
+      "models": [
+        "hero68-he"
+      ]
+    },
+    {
+      "filename": "kiem-tra-mau.gif",
+      "title": "Kiểm tra màu",
+      "description": "Các vùng màu giúp kiểm tra màu sắc trên phím.",
+      "tags": [
+        "đỏ",
+        "xanh",
+        "căn chỉnh"
+      ],
+      "width": 150,
+      "height": 50,
+      "bytes": 552,
+      "models": [
+        "win60he",
+        "mad60-he-v2",
+        "hero68-he",
+        "gravastar-k1",
+        "mad60-he",
+        "win60-se",
+        "aula-f75-max",
+        "leobog-hi75c-pro"
+      ]
+    },
+    {
+      "filename": "kiem-tra-vi-tri.gif",
+      "title": "Kiểm tra vị trí",
+      "description": "Chấm sáng di chuyển để kiểm tra vị trí ánh xạ LED.",
+      "tags": [
+        "chấm sáng",
+        "căn chỉnh"
+      ],
+      "width": 300,
+      "height": 100,
+      "bytes": 2857,
+      "models": [
+        "win60he",
+        "mad60-he-v2",
+        "hero68-he",
+        "gravastar-k1",
+        "mad60-he",
+        "win60-se",
+        "aula-f75-max",
+        "leobog-hi75c-pro"
+      ]
+    },
+    {
+      "filename": "WIN60_HE_16_Heartbeat_ECG_V4.gif",
+      "title": "Nhịp tim ECG",
+      "description": "Hiệu ứng xoắn ốc trắng, trái tim đỏ nhịp đập và đường điện tâm đồ màu hồng cho bàn phím WIN60 HE.",
+      "tags": [
+        "Heartbeat ECG",
+        "trái tim",
+        "nhịp tim",
+        "xoắn ốc",
+        "ECG",
+        "WIN60 HE"
+      ],
+      "width": 900,
+      "height": 300,
+      "bytes": 1345756,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "WIN60_HE_Fireworks_Festival_V2.gif",
+      "title": "Lễ hội pháo hoa V2",
+      "description": "Hiệu ứng Fireworks Festival V2 chủ đề lễ hội pháo hoa cho bàn phím WIN60 HE.",
+      "tags": [
+        "Fireworks Festival",
+        "pháo hoa",
+        "lễ hội",
+        "WIN60 HE"
+      ],
+      "width": 900,
+      "height": 300,
+      "bytes": 1938781,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "WIN60HE_Crimson_Protocol_GIF_Light.gif",
+      "title": "Giao thức đỏ thẫm",
+      "description": "Hiệu ứng Crimson Protocol tông đỏ thẫm cho bàn phím WIN60 HE.",
+      "tags": [
+        "đỏ thẫm",
+        "Crimson Protocol",
+        "WIN60 HE"
+      ],
+      "width": 900,
+      "height": 300,
+      "bytes": 607427,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "WIN60HE_Galaxy_Core_GIF_Light.gif",
+      "title": "Lõi thiên hà",
+      "description": "Hiệu ứng Galaxy Core chủ đề thiên hà cho bàn phím WIN60 HE.",
+      "tags": [
+        "thiên hà",
+        "vũ trụ",
+        "Galaxy Core",
+        "WIN60 HE"
+      ],
+      "width": 900,
+      "height": 300,
+      "bytes": 1684233,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "WIN60HE_Neon_Rift_GIF_Light.gif",
+      "title": "Khe nứt neon",
+      "description": "Hiệu ứng Neon Rift chủ đề khe nứt neon cho bàn phím WIN60 HE.",
+      "tags": [
+        "neon",
+        "khe nứt",
+        "Neon Rift",
+        "WIN60 HE"
+      ],
+      "width": 900,
+      "height": 300,
+      "bytes": 755285,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "WIN60HE_Pixel_Heartbeat_GIF_Light.gif",
+      "title": "Nhịp tim pixel",
+      "description": "Hiệu ứng Pixel Heartbeat chủ đề nhịp tim pixel cho bàn phím WIN60 HE.",
+      "tags": [
+        "pixel",
+        "nhịp tim",
+        "Pixel Heartbeat",
+        "WIN60 HE"
+      ],
+      "width": 900,
+      "height": 300,
+      "bytes": 1532655,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "WIN60HE_Pixel_Tetris_Max_900x300.gif",
+      "title": "Xếp gạch Tetris pixel",
+      "description": "Hiệu ứng Pixel Tetris Max chủ đề xếp gạch cho bàn phím WIN60 HE.",
+      "tags": [
+        "pixel",
+        "Tetris",
+        "xếp gạch",
+        "WIN60 HE"
+      ],
+      "width": 900,
+      "height": 300,
+      "bytes": 272028,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "WIN60HE_Thunder_Storm_GIF_Light.gif",
+      "title": "Bão sấm sét",
+      "description": "Hiệu ứng Thunder Storm chủ đề bão sấm sét cho bàn phím WIN60 HE.",
+      "tags": [
+        "bão",
+        "sấm sét",
+        "Thunder Storm",
+        "WIN60 HE"
+      ],
+      "width": 900,
+      "height": 300,
+      "bytes": 1482129,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "xoan-oc-trai-tim.gif",
+      "title": "Xoắn ốc trái tim",
+      "description": "Hiệu ứng xoắn ốc kết hợp hình trái tim cho bàn phím WIN60 HE.",
+      "tags": [
+        "xoắn ốc",
+        "trái tim",
+        "WIN60 HE"
+      ],
+      "width": 852,
+      "height": 284,
+      "bytes": 6314195,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    },
+    {
+      "filename": "xoan-oc-trang-trai-tim-do.gif",
+      "title": "Xoắn ốc trắng, trái tim đỏ",
+      "description": "Hiệu ứng xoắn ốc trắng kết hợp trái tim đỏ cho bàn phím WIN60 HE.",
+      "tags": [
+        "xoắn ốc",
+        "trái tim",
+        "trắng",
+        "đỏ",
+        "WIN60 HE"
+      ],
+      "width": 852,
+      "height": 284,
+      "bytes": 2186701,
+      "models": [
+        "win60he",
+        "win60-se",
+        "mad60-he",
+        "mad60-he-v2"
+      ]
+    }
+  ]
+}
