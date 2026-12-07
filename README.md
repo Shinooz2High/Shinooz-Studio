@@ -20,12 +20,12 @@
 
 ## Tải ứng dụng (Windows & macOS)
 
-Bạn có thể tải trực tiếp bản cài đặt đã đóng gói sẵn từ mục **[GitHub Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest)**:
+Bạn có thể tải trực tiếp từ thư mục **[`install/`](install/)** trong repo hoặc mục **[GitHub Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest)**:
 
-| Hệ điều hành | Định dạng tải về | Yêu cầu hệ thống | Liên kết tải |
+| Hệ điều hành | Định dạng tải về | Yêu cầu hệ thống | Liên kết tải trực tiếp |
 | :--- | :--- | :--- | :--- |
-| **Windows** (64-bit) | `Shinooz-Studio-Windows-x64.exe` | Windows 10 / 11 (x64), WebView2 | [Tải cho Windows (Releases)](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) |
-| **macOS** (Apple Silicon / Intel) | `Shinooz-Studio-macOS-*.dmg` | macOS 12 Monterey trở lên | [Tải cho macOS (Releases)](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) |
+| **Windows** (64-bit) | `Shinooz-Studio-Windows-x64.exe` | Windows 10 / 11 (x64), WebView2 | [Tải từ `install/`](https://github.com/Shinooz2High/Shinooz-Studio/raw/main/install/Shinooz-Studio-Windows-x64.exe) · [Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) |
+| **macOS** (Apple Silicon) | `Shinooz-Studio-macOS-arm64.dmg` | macOS 12 Monterey trở lên | [Tải từ `install/`](https://github.com/Shinooz2High/Shinooz-Studio/raw/main/install/Shinooz-Studio-macOS-arm64.dmg) · [Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) |
 
 > **Lưu ý:** Các file cài đặt cho **Windows (`.exe`)** và **macOS (`.dmg`)** được build tự động qua [GitHub Actions](https://github.com/Shinooz2High/Shinooz-Studio/actions) mỗi khi phát hành phiên bản mới (tag `v*`).
 
