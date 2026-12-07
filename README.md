@@ -1,4 +1,4 @@
-# Monka Keyboard Studio (Windows & macOS)
+# Shinooz Studio (Windows & macOS)
 
 Ứng dụng desktop đa nền tảng (**Windows** & **macOS**) điều khiển bàn phím cơ & Hall Effect thông qua giao thức HID gốc — không cần cài driver hãng cồng kềnh.
 
@@ -20,27 +20,27 @@
 
 ## Tải ứng dụng (Windows & macOS)
 
-Bạn có thể tải trực tiếp bản cài đặt đã đóng gói sẵn từ mục **[GitHub Releases](https://github.com/Shinooz2High/monka-keyboard-studio/releases/latest)**:
+Bạn có thể tải trực tiếp bản cài đặt đã đóng gói sẵn từ mục **[GitHub Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest)**:
 
 | Hệ điều hành | Định dạng tải về | Yêu cầu hệ thống | Liên kết tải |
 | :--- | :--- | :--- | :--- |
-| **Windows** (64-bit) | `Monka-Keyboard-Studio-Windows-x64.exe` | Windows 10 / 11 (x64), WebView2 | [Tải cho Windows (Releases)](https://github.com/Shinooz2High/monka-keyboard-studio/releases/latest) |
-| **macOS** (Apple Silicon / Intel) | `Monka-Keyboard-Studio-macOS-*.dmg` | macOS 12 Monterey trở lên | [Tải cho macOS (Releases)](https://github.com/Shinooz2High/monka-keyboard-studio/releases/latest) |
+| **Windows** (64-bit) | `Shinooz-Studio-Windows-x64.exe` | Windows 10 / 11 (x64), WebView2 | [Tải cho Windows (Releases)](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) |
+| **macOS** (Apple Silicon / Intel) | `Shinooz-Studio-macOS-*.dmg` | macOS 12 Monterey trở lên | [Tải cho macOS (Releases)](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) |
 
-> **Lưu ý:** Các file cài đặt cho **Windows (`.exe`)** và **macOS (`.dmg`)** được build tự động qua [GitHub Actions](https://github.com/Shinooz2High/monka-keyboard-studio/actions) mỗi khi phát hành phiên bản mới (tag `v*`).
+> **Lưu ý:** Các file cài đặt cho **Windows (`.exe`)** và **macOS (`.dmg`)** được build tự động qua [GitHub Actions](https://github.com/Shinooz2High/Shinooz-Studio/actions) mỗi khi phát hành phiên bản mới (tag `v*`).
 
 ### Hướng dẫn cài đặt trên Windows
-1. Tải tệp `Monka-Keyboard-Studio-Windows-x64.exe` từ [Releases](https://github.com/Shinooz2High/monka-keyboard-studio/releases/latest).
+1. Tải tệp `Shinooz-Studio-Windows-x64.exe` từ [Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest).
 2. Chạy trực tiếp tệp `.exe` (không cần cài đặt).
 3. Nếu phần mềm driver gốc (`DeviceDriver.exe` / Attack Shark Driver) đang chạy, hãy đóng nó trước để tránh xung đột quyền truy cập USB HID.
 
 ### Hướng dẫn cài đặt trên macOS
-1. Tải tệp `Monka-Keyboard-Studio-macOS-*.dmg` từ [Releases](https://github.com/Shinooz2High/monka-keyboard-studio/releases/latest).
-2. Mở tệp `.dmg` và kéo **Monka Keyboard Studio.app** vào thư mục **Applications**.
-3. Nếu macOS báo ứng dụng chưa được Apple công chứng (Gatekeeper), nhấn chuột phải vào app → chọn **Open** (hoặc chạy `xattr -cr "/Applications/Monka Keyboard Studio.app"` trong Terminal).
+1. Tải tệp `Shinooz-Studio-macOS-*.dmg` từ [Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest).
+2. Mở tệp `.dmg` và kéo **Shinooz Studio.app** vào thư mục **Applications**.
+3. Nếu macOS báo ứng dụng chưa được Apple công chứng (Gatekeeper), nhấn chuột phải vào app → chọn **Open** (hoặc chạy `xattr -cr "/Applications/Shinooz Studio.app"` trong Terminal).
 4. **Cấp quyền cho macOS** (bắt buộc để giao tiếp USB HID & chạy Macro):
-   - Mở **System Settings → Privacy & Security → Input Monitoring** → bật **Monka Keyboard Studio** (để đọc/ghi USB HID).
-   - Mở **System Settings → Privacy & Security → Accessibility** → bật **Monka Keyboard Studio** (nếu sử dụng tính năng Macro Engine).
+   - Mở **System Settings → Privacy & Security → Input Monitoring** → bật **Shinooz Studio** (để đọc/ghi USB HID).
+   - Mở **System Settings → Privacy & Security → Accessibility** → bật **Shinooz Studio** (nếu sử dụng tính năng Macro Engine).
 
 ---
 
@@ -75,12 +75,12 @@ python main.py --headless-port 8765   # Chỉ chạy HTTP API (dùng cho test)
 - **Trên Windows:**
   ```bash
   python build_exe.py
-  # Xuất ra: dist/Monka Keyboard Studio/monka-keyboard-studio.exe
+  # Xuất ra: dist/Shinooz Studio/shinooz-studio.exe
   ```
 - **Trên macOS:**
   ```bash
   python3 build_macos.py
-  # Xuất ra: dist/Monka Keyboard Studio.app và dist/Monka-Keyboard-Studio-macOS-<arch>.dmg
+  # Xuất ra: dist/Shinooz Studio.app và dist/Shinooz-Studio-macOS-<arch>.dmg
   ```
 
 ### 4. Chạy kiểm thử (Tests)

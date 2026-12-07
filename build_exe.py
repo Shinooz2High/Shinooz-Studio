@@ -1,6 +1,6 @@
 """Build the Windows desktop app with PyInstaller.
 
-Output: dist/Monka Keyboard Studio/monka-keyboard-studio.exe (--onefile --windowed)
+Output: dist/Shinooz Studio/shinooz-studio.exe (--onefile --windowed)
 """
 
 from __future__ import annotations
@@ -13,10 +13,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 BUILD_DIR = ROOT / "build"
-ICON_PATH = BUILD_DIR / "monka-keyboard-studio.ico"
+ICON_PATH = BUILD_DIR / "shinooz-studio.ico"
 DIST_ROOT = ROOT / "dist"
-APP_NAME = "monka-keyboard-studio"
-FINAL_DIR = DIST_ROOT / "Monka Keyboard Studio"
+APP_NAME = "shinooz-studio"
+FINAL_DIR = DIST_ROOT / "Shinooz Studio"
 
 
 def main() -> int:

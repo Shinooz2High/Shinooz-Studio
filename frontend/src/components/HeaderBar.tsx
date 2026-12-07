@@ -51,7 +51,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-base font-semibold tracking-tight text-zinc-100 sm:text-lg">
-                Keyboard Studio
+                Shinooz Studio
               </h1>
               {/* Model Selector + Add Model Button */}
               <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#27272a] bg-[#18181c]">

@@ -5,8 +5,8 @@ Usage (on macOS):
     python3 build_macos.py
 
 Output:
-    dist/Monka Keyboard Studio.app
-    dist/Monka-Keyboard-Studio-macOS-<arch>.dmg
+    dist/Shinooz Studio.app
+    dist/Shinooz-Studio-macOS-<arch>.dmg
 """
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 BUILD_DIR = ROOT / "build"
-ICON_PATH = BUILD_DIR / "monka-keyboard-studio.icns"
+ICON_PATH = BUILD_DIR / "shinooz-studio.icns"
 DIST_ROOT = ROOT / "dist"
-APP_DISPLAY_NAME = "Monka Keyboard Studio"
-BUNDLE_ID = "com.monka.keyboardstudio"
+APP_DISPLAY_NAME = "Shinooz Studio"
+BUNDLE_ID = "com.shinooz.studio"
 
 
 def main() -> int:
@@ -80,7 +80,7 @@ def main() -> int:
     print(f"Built macOS app bundle: {final_app}")
 
     arch = platform.machine() or "universal"
-    dmg_path = DIST_ROOT / f"Monka-Keyboard-Studio-macOS-{arch}.dmg"
+    dmg_path = DIST_ROOT / f"Shinooz-Studio-macOS-{arch}.dmg"
     if dmg_path.exists():
         dmg_path.unlink()
 
@@ -105,7 +105,7 @@ def main() -> int:
             print(f"Built macOS DMG: {dmg_path} ({dmg_path.stat().st_size:,} bytes)")
         else:
             print("WARNING: hdiutil failed; falling back to zip archive.")
-            zip_base = DIST_ROOT / f"Monka-Keyboard-Studio-macOS-{arch}"
+            zip_base = DIST_ROOT / f"Shinooz-Studio-macOS-{arch}"
             shutil.make_archive(str(zip_base), "zip", root_dir=DIST_ROOT, base_dir=f"{APP_DISPLAY_NAME}.app")
     return 0
 

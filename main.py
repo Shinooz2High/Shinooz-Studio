@@ -22,7 +22,7 @@ if getattr(sys, "frozen", False) is False:
 from backend import APP_VERSION  # noqa: E402
 from backend.server import StudioState, create_server, serve_in_thread  # noqa: E402
 
-APP_TITLE = "Monka 3098 Pro v2 — Keyboard Studio"
+APP_TITLE = "Shinooz Studio"
 MUTEX_NAME = "Local\\Monka3098ProV2Studio"
 ERROR_ALREADY_EXISTS = 183
 
@@ -102,7 +102,7 @@ def run_headless(port: int, device: str | None = None) -> int:
 
 def run_desktop(start_minimized: bool, device: str | None = None) -> int:
     if not acquire_single_instance():
-        message_box("Keyboard Studio đang chạy (xem khay hệ thống).")
+        message_box("Shinooz Studio đang chạy (xem khay hệ thống).")
         return 0
 
     import webview  # pywebview
@@ -120,7 +120,7 @@ def run_desktop(start_minimized: bool, device: str | None = None) -> int:
     threading.Thread(target=auto_connect, name="MonkaAutoConnect", daemon=True).start()
 
     win_title = (
-        "Attack Shark X82 Pro HE — Hall Effect Studio"
+        "Shinooz Studio — Attack Shark X82 Pro HE"
         if state.active_device == "x82-pro-he"
         else APP_TITLE
     )
@@ -188,12 +188,12 @@ def run_desktop(start_minimized: bool, device: str | None = None) -> int:
             from backend.app_icon import make_icon_image
 
             menu = pystray.Menu(
-                pystray.MenuItem("Mở Keyboard Studio", show_window, default=True),
+                pystray.MenuItem("Mở Shinooz Studio", show_window, default=True),
                 pystray.MenuItem("Đồng bộ giờ", sync_time),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem("Thoát", quit_app),
             )
-            icon = pystray.Icon("MonkaKeyboardStudio", make_icon_image(64), APP_TITLE, menu)
+            icon = pystray.Icon("ShinoozStudio", make_icon_image(64), APP_TITLE, menu)
             icon.run_detached()
             tray["icon"] = icon
         except Exception as exc:  # noqa: BLE001

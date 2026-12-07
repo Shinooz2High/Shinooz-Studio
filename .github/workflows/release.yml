@@ -68,13 +68,13 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
-          Copy-Item "dist/Monka Keyboard Studio/monka-keyboard-studio.exe" "release-assets/Monka-Keyboard-Studio-Windows-x64.exe"
+          Copy-Item "dist/Shinooz Studio/shinooz-studio.exe" "release-assets/Shinooz-Studio-Windows-x64.exe"
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-build
-          path: release-assets/Monka-Keyboard-Studio-Windows-x64.exe
+          path: release-assets/Shinooz-Studio-Windows-x64.exe
 
   build-macos:
     name: Build macOS (.dmg)
@@ -110,7 +110,7 @@ jobs:
       - name: Prepare release asset
         run: |
           mkdir -p release-assets
-          cp dist/Monka-Keyboard-Studio-macOS-*.dmg release-assets/ 2>/dev/null || cp dist/Monka-Keyboard-Studio-macOS-*.zip release-assets/
+          cp dist/Shinooz-Studio-macOS-*.dmg release-assets/ 2>/dev/null || cp dist/Shinooz-Studio-macOS-*.zip release-assets/
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
