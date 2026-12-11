@@ -1,6 +1,17 @@
-# Shinooz Studio (Windows & macOS)
+# Shinooz Studio (Web · Windows · macOS)
 
-Ứng dụng desktop đa nền tảng (**Windows** & **macOS**) điều khiển bàn phím cơ & Hall Effect thông qua giao thức HID gốc — không cần cài driver hãng cồng kềnh.
+Ứng dụng đa nền tảng (**Web WebHID**, **Windows**, **macOS**) điều khiển bàn phím cơ & Hall Effect thông qua giao thức HID gốc — không cần cài driver hãng cồng kềnh.
+
+## Dùng trực tiếp trên Web (Không cần cài đặt)
+
+👉 **Mở Shinooz Studio trên trình duyệt:** **https://shinooz2high.github.io/Shinooz-Studio/**
+
+- Hoạt động trực tiếp trên **Google Chrome, Microsoft Edge, Brave, Opera** (Windows, macOS, Linux, Chromebook) thông qua **WebHID API**.
+- Hỗ trợ đầy đủ LED RGB từng phím, hiệu ứng có sẵn, Live GIF stream, nạp màn hình TFT 160×96, đồng bộ giờ RTC (Monka 3098 Pro v2) và Hall Effect / Rapid Trigger / SOCD / 8000Hz (Attack Shark X82 Pro HE).
+- Bấm nút **Kết nối** trên web và chọn thiết bị bàn phím trong hộp thoại trình duyệt để sử dụng ngay (cấu hình được lưu tự động trên `localStorage`).
+- *Lưu ý:* Tính năng chạy Macro toàn hệ thống (global hotkey) yêu cầu bản Desktop bên dưới do giới hạn bảo mật của trình duyệt.
+
+---
 
 ## Bàn phím hỗ trợ
 
@@ -13,6 +24,11 @@
   - Cấu hình **Hall Effect**: điểm kích hoạt (Actuation `0.1–3.3mm`), **Rapid Trigger (RT)**, Top/Bottom Deadzone
   - **SOCD / Snap Key**, Polling Rate lên tới **8000Hz**, chuyển đổi Profile
   - Tùy chỉnh LED RGB từng phím (UserPic) & Live RGB
+- **Aula WIN 60 HE / Pro / Max / SE** (Layout 60% · 61 phím · Tự động nhận diện giao thức HID)
+  - **WIN 60 HE & WIN 60 HE SE**: Aula HED HID (`VID 0x2E3C / PID 0xC365` · Usage Page `0xFF1B`)
+  - **WIN 60 HE Pro**: SayoDevice CH32V307 (`VID 0x8089 / PID 0x0009` · Usage Page `0xFF12/0xFF11`) & fallback HED
+  - **WIN 60 HE Max**: Magnet / SparkPlay (`VID 0x1CA2 / PID 0x1902` · Usage Page `0xFFA0`) & fallback HED
+  - Cấu hình **Hall Effect** (Actuation xuống tới `0.01mm` trên Max, `0.04mm` trên Pro, `0.08mm` trên Standard, `0.1mm` trên SE), **Rapid Trigger (RT)**, Deadzone, **SOCD / Snap Key**, Polling Rate **8000Hz**, LED RGB từng phím & Live GIF stream
 - **Macro Engine (Windows & macOS)**
   - Tạo, ghi và chạy chuỗi phím / chuột / delay an toàn ở mức phần mềm (không ghi đè flash bàn phím), hỗ trợ chế độ `once`, `repeat`, `toggle`, `hold`.
 
@@ -68,6 +84,7 @@ Tùy chọn dòng lệnh:
 ```bash
 python main.py --minimized            # Chạy ẩn (khay hệ thống trên Windows)
 python main.py --device x82-pro-he    # Mở thẳng chế độ Attack Shark X82 Pro HE
+python main.py --device aula-win60-he # Mở thẳng chế độ Aula WIN 60 HE (hoặc -pro / -max / -se)
 python main.py --headless-port 8765   # Chỉ chạy HTTP API (dùng cho test)
 ```
 

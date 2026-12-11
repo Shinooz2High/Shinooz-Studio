@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
 import { Cpu, Gauge, Layers, Shield, Sparkles, Zap } from 'lucide-react';
-import { X82_PRO_HE_KEYS } from '../data/x82ProHeLayout';
+import { KeyDef } from '../data/monka3098Layout';
 import { HallEffectKeyConfig, Language, X82HallEffectConfig } from '../types/studio';
 
 interface HallEffectTabProps {
   lang: Language;
+  deviceName: string;
+  layoutKeys: KeyDef[];
+  minActuationMm?: number;
+  maxActuationMm?: number;
+  stepMm?: number;
   selectedKeyIds: Set<string>;
   heConfig: X82HallEffectConfig;
   applying: boolean;
@@ -51,6 +56,11 @@ const HE_PRESETS: Array<{
 
 export const HallEffectTab: React.FC<HallEffectTabProps> = ({
   lang,
+  deviceName,
+  layoutKeys,
+  minActuationMm = 0.1,
+  maxActuationMm = 3.3,
+  stepMm = 0.05,
   selectedKeyIds,
   heConfig,
   applying,
@@ -61,6 +71,7 @@ export const HallEffectTab: React.FC<HallEffectTabProps> = ({
   onChangeProfile,
 }) => {
   const isVi = lang === 'vi';
+  const hasArrows = layoutKeys.some((k) => k.group === 'arrow');
   const [actuationMm, setActuationMm] = useState<number>(0.4);
   const [rtEnabled, setRtEnabled] = useState<boolean>(true);
   const [rtPressMm, setRtPressMm] = useState<number>(0.15);
@@ -91,19 +102,19 @@ export const HallEffectTab: React.FC<HallEffectTabProps> = ({
               {isVi ? 'Chọn cụm phím áp dụng' : 'Select Target Keys'}
             </span>
             <span className="rounded bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-cyan-300">
-              {selectedKeyIds.size}/{X82_PRO_HE_KEYS.length}
+              {selectedKeyIds.size}/{layoutKeys.length}
             </span>
           </h3>
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                ['all', isVi ? 'Toàn phím (83)' : 'All Keys (83)'],
+                ['all', isVi ? `Toàn phím (${layoutKeys.length})` : `All Keys (${layoutKeys.length})`],
                 ['wasd', 'WASD'],
                 ['gaming', 'QWER · ASDF · Shift · Space'],
                 ['numrow', isVi ? 'Hàng số 1–0' : 'Number Row'],
-                ['arrows', isVi ? 'Mũi tên' : 'Arrows'],
+                ...(hasArrows ? ([['arrows', isVi ? 'Mũi tên' : 'Arrows']] as const) : []),
                 ['clear', isVi ? 'Bỏ chọn' : 'Clear'],
-              ] as const
+              ] as ReadonlyArray<readonly ['all' | 'wasd' | 'gaming' | 'numrow' | 'arrows' | 'clear', string]>
             ).map(([grp, lbl]) => (
               <button
                 key={grp}
@@ -161,9 +172,9 @@ export const HallEffectTab: React.FC<HallEffectTabProps> = ({
             </div>
             <input
               type="range"
-              min={0.1}
-              max={3.3}
-              step={0.05}
+              min={minActuationMm}
+              max={maxActuationMm}
+              step={stepMm}
               value={actuationMm}
               onChange={(e) => setActuationMm(Number(e.target.value))}
               className="studio-range w-full"
@@ -266,8 +277,8 @@ export const HallEffectTab: React.FC<HallEffectTabProps> = ({
             <Zap className="h-4 w-4" />
             {applying
               ? isVi
-                ? 'Đang ghi xuống mạch X82 Pro HE...'
-                : 'Writing to X82 Pro HE...'
+                ? `Đang ghi xuống mạch ${deviceName}...`
+                : `Writing to ${deviceName}...`
               : isVi
               ? `Áp dụng cho ${selectedKeyIds.size} phím đang chọn`
               : `Apply to ${selectedKeyIds.size} selected keys`}

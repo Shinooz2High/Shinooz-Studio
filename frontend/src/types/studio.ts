@@ -78,7 +78,13 @@ export interface ScannedUsbDevice {
   interfaceCount: number;
 }
 
-export type DeviceId = 'monka-3098' | 'x82-pro-he';
+export type DeviceId =
+  | 'monka-3098'
+  | 'x82-pro-he'
+  | 'aula-win60-he'
+  | 'aula-win60-he-pro'
+  | 'aula-win60-he-max'
+  | 'aula-win60-he-se';
 
 export interface DeviceEntry {
   id: DeviceId;

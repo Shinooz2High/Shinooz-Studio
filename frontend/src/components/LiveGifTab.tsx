@@ -153,6 +153,11 @@ export const LiveGifTab: React.FC<LiveGifTabProps> = ({
   }, [gifQuery]);
 
   const proceduralOptions: Array<{ id: ProceduralEffectId; label: string }> = [
+    { id: 'rubyHeartbeat', label: t.procRubyHeartbeat },
+    { id: 'ecgToHeart', label: t.procEcgToHeart },
+    { id: 'sakuraRuby', label: t.procSakuraRuby },
+    { id: 'crystalFrostHeart', label: t.procCrystalFrostHeart },
+    { id: 'heartSpiral', label: t.procHeartSpiral },
     { id: 'rainbowWave', label: t.procRainbowWave },
     { id: 'cyberpunk', label: t.procCyberpunk },
     { id: 'matrix', label: t.procMatrix },

@@ -21,7 +21,26 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from backend import APP_VERSION
-from backend.config_store import ConfigStore
+from backend.aula_win60_protocol import (
+    AULA_WIN60_DEVICE_IDS,
+    AULA_WIN60_VARIANTS,
+    WIN60_MATRIX_TO_HID,
+    build_hed_custom_rgb_packets,
+    build_hed_deadband_packets,
+    build_hed_light_packet,
+    build_hed_polling_rate_packet,
+    build_hed_socd_packets,
+    build_hed_trigger_packet,
+    build_magnet_actuation_packets,
+    build_magnet_custom_rgb_packets,
+    build_magnet_lighting_packet,
+    build_magnet_socd_packet,
+    build_sayo_key_analog_packet,
+    build_sayo_lighting_packet,
+    build_sayo_save_packet,
+)
+from backend.aula_win60_transport import AulaWin60HidTransport, enumerate_aula_win60_devices
+from backend.config_store import VALID_DEVICES, ConfigStore
 from backend.macro_engine import MacroEngine
 from backend.ry5088_protocol import (
     RY_SCREEN_COLOR_MODE,
@@ -373,20 +392,24 @@ class StudioState:
         macro_engine: MacroEngine | None = None,
         x82_transport: Any | None = None,
         x82_enumerator: Callable[[], list[dict[str, Any]]] | None = None,
+        aula_transport: Any | None = None,
+        aula_enumerator: Callable[[], list[dict[str, Any]]] | None = None,
         initial_device: str | None = None,
     ) -> None:
         self.monka_transport = transport if transport is not None else MonkaHidTransport()
         self.x82_transport = x82_transport if x82_transport is not None else Ry5088HidTransport()
+        self.aula_transport = aula_transport if aula_transport is not None else AulaWin60HidTransport()
         self.config = config_store if config_store is not None else ConfigStore()
         self.enumerator = enumerator or enumerate_monka_devices
         self.x82_enumerator = x82_enumerator or enumerate_x82_devices
+        self.aula_enumerator = aula_enumerator or enumerate_aula_win60_devices
         self.static_dir = static_dir or resolve_static_dir()
         self.allow_auto_sync = allow_auto_sync
         self.legacy_gif = legacy_gif
         cfg_dev = self.config.get().get("activeDevice", "monka-3098")
-        if initial_device in ("monka-3098", "x82-pro-he"):
+        if initial_device in VALID_DEVICES:
             self.active_device: str = initial_device
-        elif cfg_dev in ("monka-3098", "x82-pro-he"):
+        elif cfg_dev in VALID_DEVICES:
             self.active_device = cfg_dev
         else:
             self.active_device = "monka-3098"
@@ -408,9 +431,17 @@ class StudioState:
             "done": False,
         }
 
+    def is_aula_win60(self, device_id: str | None = None) -> bool:
+        target = device_id if device_id is not None else self.active_device
+        return target in AULA_WIN60_DEVICE_IDS
+
     @property
     def transport(self) -> Any:
-        return self.x82_transport if self.active_device == "x82-pro-he" else self.monka_transport
+        if self.is_aula_win60():
+            return self.aula_transport
+        if self.active_device == "x82-pro-he":
+            return self.x82_transport
+        return self.monka_transport
 
     # ---- device helpers -------------------------------------------------
     def device_summary(self) -> dict[str, Any] | None:
@@ -439,6 +470,7 @@ class StudioState:
     def list_devices(self) -> dict[str, Any]:
         monka_present = False
         x82_present = False
+        aula_ifaces: list[dict[str, Any]] = []
         try:
             monka_present = bool(self.enumerator())
         except Exception:  # noqa: BLE001
@@ -447,32 +479,63 @@ class StudioState:
             x82_present = bool(self.x82_enumerator())
         except Exception:  # noqa: BLE001
             pass
-        return {
-            "activeDevice": self.active_device,
-            "devices": [
+        try:
+            aula_ifaces = list(self.aula_enumerator() or [])
+        except Exception:  # noqa: BLE001
+            pass
+
+        aula_protos = {str(d.get("protocol") or "") for d in aula_ifaces}
+        aula_connected = bool(self.aula_transport.connected)
+
+        devices: list[dict[str, Any]] = [
+            {
+                "id": "monka-3098",
+                "name": "Monka 3098 Pro v2",
+                "layout": "98% (97 Keys + TFT)",
+                "detected": monka_present or bool(self.monka_transport.connected),
+                "connected": bool(self.monka_transport.connected),
+                "hallEffect": False,
+                "hasTft": True,
+            },
+            {
+                "id": "x82-pro-he",
+                "name": "Attack Shark X82 Pro HE",
+                "layout": "75% (83 Keys · Hall Effect)",
+                "detected": x82_present or bool(self.x82_transport.connected),
+                "connected": bool(self.x82_transport.connected),
+                "hallEffect": True,
+                "hasTft": False,
+            },
+        ]
+        for dev_id in AULA_WIN60_DEVICE_IDS:
+            meta = AULA_WIN60_VARIANTS[dev_id]
+            pref = str(meta.get("preferredProtocol", "hed"))
+            detected = (pref in aula_protos) or ("hed" in aula_protos) or (
+                aula_connected and self.active_device == dev_id
+            )
+            devices.append(
                 {
-                    "id": "monka-3098",
-                    "name": "Monka 3098 Pro v2",
-                    "layout": "98% (97 Keys + TFT)",
-                    "detected": monka_present or bool(self.monka_transport.connected),
-                    "connected": bool(self.monka_transport.connected),
-                    "hallEffect": False,
-                    "hasTft": True,
-                },
-                {
-                    "id": "x82-pro-he",
-                    "name": "Attack Shark X82 Pro HE",
-                    "layout": "75% (83 Keys · Hall Effect)",
-                    "detected": x82_present or bool(self.x82_transport.connected),
-                    "connected": bool(self.x82_transport.connected),
+                    "id": dev_id,
+                    "name": str(meta["name"]),
+                    "layout": str(meta["layout"]),
+                    "detected": detected,
+                    "connected": aula_connected and self.active_device == dev_id,
                     "hallEffect": True,
                     "hasTft": False,
-                },
-            ],
+                }
+            )
+        return {
+            "activeDevice": self.active_device,
+            "devices": devices,
         }
 
+    def _connect_active_transport(self) -> Any:
+        if self.is_aula_win60():
+            return self.aula_transport.connect(variant_id=self.active_device)
+        return self.transport.connect()
+
     def select_device(self, device_id: str) -> dict[str, Any]:
-        if device_id not in ("monka-3098", "x82-pro-he"):
+        if device_id not in VALID_DEVICES:
             raise ApiError(400, f"Thiết bị không hỗ trợ: {device_id}")
         self.stop_stream()
         self.active_device = device_id
@@ -482,7 +545,7 @@ class StudioState:
             cfg["activeDevice"] = device_id
             self.config.save(cfg)
         try:
-            self.transport.connect()
+            self._connect_active_transport()
         except Exception as exc:  # noqa: BLE001
             self.last_error = str(exc)
         return self.status()
@@ -490,7 +553,7 @@ class StudioState:
     def connect(self, auto_sync: bool | None = None) -> dict[str, Any]:
         self.stop_stream()
         try:
-            self.transport.connect()
+            self._connect_active_transport()
             self.last_error = None
         except Exception as exc:  # noqa: BLE001
             self.last_error = str(exc)
@@ -512,7 +575,7 @@ class StudioState:
         if self.transport.connected:
             return
         try:
-            self.transport.connect()
+            self._connect_active_transport()
             self.last_error = None
         except Exception as exc:  # noqa: BLE001
             self.last_error = str(exc)
@@ -673,6 +736,28 @@ class StudioState:
                     for layer_idx in range(len(unique_frames))
                 ]
                 delays = unique_delays
+        elif self.is_aula_win60():
+            proto = str(getattr(self.aula_transport, "protocol_kind", "hed"))
+            if proto == "magnet":
+                # Switch to custom mode 21 once, then stream per-key RGB frames
+                self.aula_transport.send_output(build_magnet_lighting_packet(mode=21, brightness=4), delay_ms=10.0)
+                packets = [
+                    build_magnet_custom_rgb_packets(f, brightness=4, switch_to_custom=False)
+                    for f in frames
+                ]
+            elif proto == "sayo":
+                hs = bool(getattr(self.aula_transport, "sayo_high_speed", True))
+                packets = [
+                    [build_sayo_lighting_packet(mode=1, color=next(iter(f.values()), (0, 225, 255)), brightness=4, high_speed=hs)]
+                    for f in frames
+                ]
+            else:
+                # HED 0x2E3C:0xC365: switch to mode 10 custom once, then stream 8-chunk cmd-9 frames
+                self.aula_transport.send_output(build_hed_light_packet(mode=10, brightness=4), delay_ms=10.0)
+                packets = [
+                    build_hed_custom_rgb_packets(f, slot=0, brightness=4, switch_to_custom=False)
+                    for f in frames
+                ]
         else:
             calib = self.config.calibration
             packets = [build_stream_packets(f, calib) for f in frames]
@@ -761,6 +846,10 @@ class StudioState:
             pass
         try:
             self.x82_transport.disconnect()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.aula_transport.disconnect()
         except Exception:  # noqa: BLE001
             pass
 
@@ -947,6 +1036,24 @@ def r_save_custom_flash(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.stop_stream()
     st.ensure_connected()
     colors = _clean_color_map(body.get("colors"))
+    if st.is_aula_win60():
+        bright = min(4, max(0, _int(body, "brightness", 4)))
+        proto = str(getattr(st.aula_transport, "protocol_kind", "hed"))
+        if proto == "magnet":
+            pkts = build_magnet_custom_rgb_packets(colors, brightness=bright, switch_to_custom=True)
+            st.aula_transport.send_output_sequence(pkts, delay_ms=4.0)
+        elif proto == "sayo":
+            hs = bool(getattr(st.aula_transport, "sayo_high_speed", True))
+            first_rgb = next(iter(colors.values()), (0, 225, 255))
+            st.aula_transport.send_output(
+                build_sayo_lighting_packet(mode=1, color=first_rgb, brightness=bright, high_speed=hs),
+                delay_ms=10.0,
+            )
+            st.aula_transport.send_output(build_sayo_save_packet(high_speed=hs), delay_ms=15.0)
+        else:
+            pkts = build_hed_custom_rgb_packets(colors, slot=0, brightness=bright, switch_to_custom=True)
+            st.aula_transport.send_output_sequence(pkts, delay_ms=8.0)
+        return {"ok": True}
     if st.active_device == "x82-pro-he":
         bright = min(4, max(0, _int(body, "brightness", 4)))
         pic_packets = build_ry_user_pic_packets(colors, layer=0, brightness=bright, switch_to_user_pic=False)
@@ -978,6 +1085,42 @@ def r_builtin_mode(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.ensure_tft_idle()
     st.stop_stream()
     st.ensure_connected()
+    if st.is_aula_win60():
+        proto = str(getattr(st.aula_transport, "protocol_kind", "hed"))
+        mode = _int(body, "mode", 1)
+        color = _clean_rgb(body.get("color", [0, 225, 255]))
+        bright = min(4, max(0, _int(body, "brightness", 4)))
+        speed = min(4, max(0, _int(body, "speed", 3)))
+        direction = _int(body, "direction", 0)
+        rainbow = bool(body.get("rainbow", False))
+        if proto == "magnet":
+            pkt = build_magnet_lighting_packet(
+                mode=min(21, max(0, mode)),
+                brightness=bright,
+                speed=speed,
+                direction=direction,
+                power_on=True,
+                sleep_minutes=_int(body, "sleepMinutes", 0),
+            )
+            st.aula_transport.send_output(pkt, delay_ms=10.0)
+        elif proto == "sayo":
+            hs = bool(getattr(st.aula_transport, "sayo_high_speed", True))
+            st.aula_transport.send_output(
+                build_sayo_lighting_packet(mode=mode, color=color, brightness=bright, high_speed=hs),
+                delay_ms=10.0,
+            )
+            st.aula_transport.send_output(build_sayo_save_packet(high_speed=hs), delay_ms=15.0)
+        else:
+            pkt = build_hed_light_packet(
+                mode=mode,
+                color=color,
+                brightness=bright,
+                speed=speed,
+                direction=direction,
+                rainbow=rainbow,
+            )
+            st.aula_transport.send_output(pkt, delay_ms=10.0)
+        return {"ok": True}
     if st.active_device == "x82-pro-he":
         pkt = build_ry_led_mode_packet(
             mode=_int(body, "mode", 1),
@@ -1006,6 +1149,9 @@ def r_readback(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.ensure_tft_idle()
     st.stop_stream()
     st.ensure_connected()
+    if st.is_aula_win60():
+        colors = st.aula_transport.readback_custom_rgb(slot=0)
+        return {"colors": colors, "raw": colors}
     if st.active_device == "x82-pro-he":
         colors = st.transport.readback_user_pic(layer=0, max_keys=90)
         return {"colors": colors, "raw": colors}
@@ -1024,6 +1170,39 @@ def r_test_slot(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     slot_raw = body.get("slot")
     color = _clean_rgb(body.get("color", [255, 255, 255]))
     black = (0, 0, 0)
+    if st.is_aula_win60():
+        if slot_raw is None:
+            colors = {str(s): black for s in WIN60_MATRIX_TO_HID}
+        else:
+            try:
+                slot = int(slot_raw)
+            except (TypeError, ValueError) as exc:
+                raise ApiError(400, "Slot không hợp lệ.") from exc
+            if slot == -1:
+                colors = {str(s): color for s in WIN60_MATRIX_TO_HID}
+            elif 0 <= slot < 132:
+                colors = {str(s): black for s in WIN60_MATRIX_TO_HID}
+                colors[str(slot)] = color
+            else:
+                raise ApiError(400, "Slot phải trong khoảng 0..131 hoặc -1.")
+        proto = str(getattr(st.aula_transport, "protocol_kind", "hed"))
+        if proto == "magnet":
+            st.aula_transport.send_output_sequence(
+                build_magnet_custom_rgb_packets(colors, brightness=4, switch_to_custom=True),
+                delay_ms=4.0,
+            )
+        elif proto == "sayo":
+            hs = bool(getattr(st.aula_transport, "sayo_high_speed", True))
+            st.aula_transport.send_output(
+                build_sayo_lighting_packet(mode=1, color=color, brightness=4, high_speed=hs),
+                delay_ms=10.0,
+            )
+        else:
+            st.aula_transport.send_output_sequence(
+                build_hed_custom_rgb_packets(colors, slot=0, brightness=4, switch_to_custom=True),
+                delay_ms=8.0,
+            )
+        return {"ok": True}
     if st.active_device == "x82-pro-he":
         if slot_raw is None:
             colors = {str(s): black for s in range(90)}
@@ -1188,19 +1367,93 @@ def r_select_device(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     return h.state.select_device(dev_id)
 
 
-def _require_x82(st: StudioState) -> Any:
-    if st.active_device != "x82-pro-he":
-        raise ApiError(400, "Tính năng Hall Effect chỉ áp dụng khi đang chọn Attack Shark X82 Pro HE.")
-    st.stop_stream()
-    st.ensure_connected()
-    return st.x82_transport
+def _require_he_device(st: StudioState) -> tuple[str, Any]:
+    if st.active_device == "x82-pro-he":
+        st.stop_stream()
+        st.ensure_connected()
+        return ("x82", st.x82_transport)
+    if st.is_aula_win60():
+        st.stop_stream()
+        st.ensure_connected()
+        return ("aula", st.aula_transport)
+    raise ApiError(
+        400,
+        "Tính năng Hall Effect chỉ áp dụng khi đang chọn bàn phím Hall Effect (X82 Pro HE hoặc Aula WIN 60 HE).",
+    )
 
 
 def r_he_apply(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
-    tr = _require_x82(h.state)
+    kind, tr = _require_he_device(h.state)
     entries = body.get("keys")
     if not isinstance(entries, list) or not entries:
         raise ApiError(400, "Thiếu danh sách phím cần áp dụng Hall Effect.")
+
+    if kind == "aula":
+        proto = str(getattr(tr, "protocol_kind", "hed"))
+        parsed: list[dict[str, Any]] = []
+        for item in entries:
+            if not isinstance(item, dict):
+                continue
+            try:
+                matrix_idx = int(item["matrixIndex"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not 0 <= matrix_idx <= 131:
+                continue
+            parsed.append(
+                {
+                    "matrixIndex": matrix_idx,
+                    "actuationMm": float(item.get("actuationMm", 1.2)),
+                    "rtEnabled": bool(item.get("rtEnabled", False)),
+                    "rtPressMm": float(item.get("rtPressMm", 0.2)),
+                    "rtReleaseMm": float(item.get("rtReleaseMm", 0.2)),
+                    "topDeadzoneMm": float(item.get("topDeadzoneMm", 0.05)),
+                    "bottomDeadzoneMm": float(item.get("bottomDeadzoneMm", 0.05)),
+                }
+            )
+        if proto == "magnet":
+            groups: dict[tuple[float, bool, float, float], list[int]] = {}
+            for p in parsed:
+                key_t = (p["actuationMm"], p["rtEnabled"], p["rtPressMm"], p["rtReleaseMm"])
+                groups.setdefault(key_t, []).append(p["matrixIndex"])
+            for (act, rt, rtp, rtr), indices in groups.items():
+                pkts = build_magnet_actuation_packets(
+                    indices, actuation_mm=act, rt_enabled=rt, rt_press_mm=rtp, rt_release_mm=rtr
+                )
+                tr.send_output_sequence(pkts, delay_ms=8.0)
+        elif proto == "sayo":
+            hs = bool(getattr(tr, "sayo_high_speed", True))
+            for p in parsed:
+                pkt = build_sayo_key_analog_packet(
+                    key_index=p["matrixIndex"],
+                    actuation_mm=p["actuationMm"],
+                    rt_enabled=p["rtEnabled"],
+                    rt_press_mm=p["rtPressMm"],
+                    rt_release_mm=p["rtReleaseMm"],
+                    top_deadzone_mm=p["topDeadzoneMm"],
+                    bottom_deadzone_mm=p["bottomDeadzoneMm"],
+                    high_speed=hs,
+                )
+                tr.send_output(pkt, delay_ms=8.0)
+            if parsed:
+                tr.send_output(build_sayo_save_packet(high_speed=hs), delay_ms=15.0)
+        else:
+            groups = {}
+            deadbands: dict[int, tuple[float, float]] = {}
+            for p in parsed:
+                key_t = (p["actuationMm"], p["rtEnabled"], p["rtPressMm"], p["rtReleaseMm"])
+                groups.setdefault(key_t, []).append(p["matrixIndex"])
+                deadbands[p["matrixIndex"]] = (p["topDeadzoneMm"], p["bottomDeadzoneMm"])
+            for (act, rt, rtp, rtr), indices in groups.items():
+                pkt = build_hed_trigger_packet(
+                    indices, actuation_mm=act, rt_enabled=rt, rt_press_mm=rtp, rt_release_mm=rtr
+                )
+                tr.send_output(pkt, delay_ms=10.0)
+            if deadbands:
+                db_pkts = build_hed_deadband_packets(deadbands)
+                tr.send_output_sequence(db_pkts, delay_ms=8.0)
+        return {"ok": True, "applied": len(parsed), "protocol": proto}
+
     scale = int(getattr(tr, "travel_scale", 200) or 200)
     applied = 0
     for item in entries:
@@ -1229,13 +1482,25 @@ def r_he_apply(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
 
 
 def r_he_socd(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
-    tr = _require_x82(h.state)
+    kind, tr = _require_he_device(h.state)
     try:
         idx_a = int(body["matrixIndexA"])
         idx_b = int(body["matrixIndexB"])
     except (KeyError, TypeError, ValueError) as exc:
         raise ApiError(400, "Thiếu matrixIndexA / matrixIndexB cho SOCD.") from exc
     enable = bool(body.get("enable", True))
+    if kind == "aula":
+        proto = str(getattr(tr, "protocol_kind", "hed"))
+        if proto == "magnet":
+            pkt = build_magnet_socd_packet(idx_a, idx_b, enable=enable, model=1)
+            tr.send_output(pkt, delay_ms=10.0)
+        elif proto == "sayo":
+            hs = bool(getattr(tr, "sayo_high_speed", True))
+            tr.send_output(build_sayo_save_packet(high_speed=hs), delay_ms=10.0)
+        else:
+            pkts = build_hed_socd_packets([(idx_a, idx_b)] if enable else [], enable=enable, model=0)
+            tr.send_output_sequence(pkts, delay_ms=10.0)
+        return {"ok": True, "enable": enable, "protocol": proto}
     rt_a = bool(body.get("rtA", False))
     rt_b = bool(body.get("rtB", False))
     packets = build_ry_socd_packets(idx_a, idx_b, rt_a=rt_a, rt_b=rt_b, enable=enable)
@@ -1244,16 +1509,24 @@ def r_he_socd(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
 
 
 def r_he_polling_rate(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
-    tr = _require_x82(h.state)
+    kind, tr = _require_he_device(h.state)
     hz = _int(body, "hz", 8000)
+    if kind == "aula":
+        proto = str(getattr(tr, "protocol_kind", "hed"))
+        if proto == "hed":
+            pkt = build_hed_polling_rate_packet(hz)
+            tr.send_output(pkt, delay_ms=15.0)
+        return {"ok": True, "hz": hz, "protocol": proto}
     pkt = build_ry_polling_rate_packet(hz)
     tr.send_feature(pkt, delay_ms=15.0)
     return {"ok": True, "hz": hz}
 
 
 def r_he_profile(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
-    tr = _require_x82(h.state)
+    kind, tr = _require_he_device(h.state)
     profile = _int(body, "profile", 0)
+    if kind == "aula":
+        return {"ok": True, "profile": profile, "protocol": str(getattr(tr, "protocol_kind", "hed"))}
     pkt = build_ry_profile_packet(profile)
     tr.send_feature(pkt, delay_ms=15.0)
     return {"ok": True, "profile": profile}

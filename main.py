@@ -119,11 +119,14 @@ def run_desktop(start_minimized: bool, device: str | None = None) -> int:
 
     threading.Thread(target=auto_connect, name="MonkaAutoConnect", daemon=True).start()
 
-    win_title = (
-        "Shinooz Studio — Attack Shark X82 Pro HE"
-        if state.active_device == "x82-pro-he"
-        else APP_TITLE
-    )
+    title_map = {
+        "x82-pro-he": "Shinooz Studio — Attack Shark X82 Pro HE",
+        "aula-win60-he": "Shinooz Studio — Aula WIN 60 HE",
+        "aula-win60-he-pro": "Shinooz Studio — Aula WIN 60 HE Pro",
+        "aula-win60-he-max": "Shinooz Studio — Aula WIN 60 HE Max",
+        "aula-win60-he-se": "Shinooz Studio — Aula WIN 60 HE SE",
+    }
+    win_title = title_map.get(state.active_device, APP_TITLE)
     window = webview.create_window(
         win_title,
         server.url,
@@ -228,9 +231,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--minimized", action="store_true", help="Start hidden in the system tray")
     parser.add_argument(
         "--device",
-        choices=("monka-3098", "x82-pro-he"),
+        choices=(
+            "monka-3098",
+            "x82-pro-he",
+            "aula-win60-he",
+            "aula-win60-he-pro",
+            "aula-win60-he-max",
+            "aula-win60-he-se",
+        ),
         default=None,
-        help="Start directly in Monka 3098 Pro v2 or Attack Shark X82 Pro HE mode",
+        help="Start directly in Monka 3098 Pro v2, Attack Shark X82 Pro HE, or Aula WIN 60 HE/Pro/Max/SE mode",
     )
     args = parser.parse_args(argv)
     if args.headless_port is not None:

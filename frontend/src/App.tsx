@@ -22,6 +22,7 @@ import { StudioGifItem } from './data/studioGifCatalog';
 import { TRANSLATIONS } from './i18n/translations';
 import {
   AppConfig,
+  DeviceId,
   FitMode,
   GameModeSettings,
   HallEffectKeyConfig,
@@ -83,6 +84,50 @@ function buildInitialColors(keyMap: Record<string, number>): Record<string, RgbC
   return map;
 }
 
+const AULA_WIN60_MODEL_IDS = new Set([
+  'aula-win60-he',
+  'aula-win60-he-pro',
+  'aula-win60-he-max',
+  'aula-win60-he-se',
+]);
+
+function isAulaWin60Model(model: KeyboardModelProfile): boolean {
+  return AULA_WIN60_MODEL_IDS.has(model.id) || model.protocol.startsWith('aula_win60');
+}
+
+function resolveBackendDeviceId(model: KeyboardModelProfile): DeviceId {
+  if (model.id === 'attack-shark-x82-pro-he' || model.protocol === 'ry5088') {
+    return 'x82-pro-he';
+  }
+  if (AULA_WIN60_MODEL_IDS.has(model.id)) {
+    return model.id as DeviceId;
+  }
+  if (model.protocol === 'aula_win60_sayo') return 'aula-win60-he-pro';
+  if (model.protocol === 'aula_win60_magnet') return 'aula-win60-he-max';
+  if (model.protocol.startsWith('aula_win60')) return 'aula-win60-he';
+  return 'monka-3098';
+}
+
+function hallEffectSpecForModel(model: KeyboardModelProfile): {
+  minActuationMm: number;
+  maxActuationMm: number;
+  stepMm: number;
+} {
+  if (model.id === 'aula-win60-he-max' || model.protocol === 'aula_win60_magnet') {
+    return { minActuationMm: 0.01, maxActuationMm: 3.4, stepMm: 0.01 };
+  }
+  if (model.id === 'aula-win60-he-pro' || model.protocol === 'aula_win60_sayo') {
+    return { minActuationMm: 0.04, maxActuationMm: 3.4, stepMm: 0.02 };
+  }
+  if (model.id === 'aula-win60-he') {
+    return { minActuationMm: 0.08, maxActuationMm: 3.4, stepMm: 0.02 };
+  }
+  if (model.id === 'aula-win60-he-se' || model.protocol === 'aula_win60_hed') {
+    return { minActuationMm: 0.1, maxActuationMm: 3.4, stepMm: 0.02 };
+  }
+  return { minActuationMm: 0.1, maxActuationMm: 3.3, stepMm: 0.05 };
+}
+
 export function App() {
   const [config, setConfig] = useState<AppConfig>(buildDefaultConfig);
   const [status, setStatus] = useState<StatusResponse>({
@@ -112,13 +157,16 @@ export function App() {
   );
   const isX82Active =
     activeModel.id === 'attack-shark-x82-pro-he' || activeModel.protocol === 'ry5088';
+  const isAulaWin60Active = isAulaWin60Model(activeModel);
+  const isHallEffectActive = isX82Active || isAulaWin60Active;
+  const heSpec = useMemo(() => hallEffectSpecForModel(activeModel), [activeModel]);
   const activeKeyMap = useMemo(
-    () => (isX82Active ? {} : config.keyMap),
-    [isX82Active, config.keyMap]
+    () => (isHallEffectActive ? {} : config.keyMap),
+    [isHallEffectActive, config.keyMap]
   );
   const resolveActiveSlot = useCallback(
-    (key: KeyDef) => (isX82Active ? key.defaultSlot : resolveKeySlot(key, config.keyMap)),
-    [isX82Active, config.keyMap]
+    (key: KeyDef) => (isHallEffectActive ? key.defaultSlot : resolveKeySlot(key, config.keyMap)),
+    [isHallEffectActive, config.keyMap]
   );
   const [syncingTime, setSyncingTime] = useState<boolean>(false);
 
@@ -218,18 +266,21 @@ export function App() {
         if (!active) return;
         setStatus(st);
         const startInX82 = st.activeDevice === 'x82-pro-he';
+        const startInAula = Boolean(st.activeDevice && AULA_WIN60_MODEL_IDS.has(st.activeDevice));
         setConfig((prev) => ({
           ...prev,
           ...cfg,
           activeModelId: startInX82
             ? 'attack-shark-x82-pro-he'
+            : startInAula
+            ? st.activeDevice
             : cfg.activeModelId || prev.activeModelId,
           language: cfg.language === 'en' ? 'en' : 'vi',
           keyMap: Object.keys(cfg.keyMap || {}).length ? cfg.keyMap : prev.keyMap,
           calibration: Object.keys(cfg.calibration || {}).length ? cfg.calibration : prev.calibration,
           savedPresets: Array.isArray(cfg.savedPresets) ? cfg.savedPresets : [],
         }));
-        if (startInX82) {
+        if (startInX82 || startInAula) {
           setActiveTab('hall-effect');
         }
       } catch {
@@ -713,7 +764,7 @@ export function App() {
     }
     setSavingFlash(true);
     try {
-      await api.saveCustomFlash(payloadColors, isX82Active ? 4 : 5);
+      await api.saveCustomFlash(payloadColors, isHallEffectActive ? 4 : 5);
       setStatus((prev) => ({ ...prev, streaming: { active: false, mode: null, fps: 0 } }));
       pushToast(
         'success',
@@ -901,13 +952,13 @@ export function App() {
   const handleSelectModel = async (modelId: string) => {
     const target = models.find((m) => m.id === modelId);
     if (!target) return;
-    const nextIsX82 = target.id === 'attack-shark-x82-pro-he' || target.protocol === 'ry5088';
-    const backendDev = nextIsX82 ? 'x82-pro-he' : 'monka-3098';
+    const backendDev = resolveBackendDeviceId(target);
+    const nextIsHe = backendDev !== 'monka-3098';
     if (!target.hasTft && activeTab === 'tft-rtc') {
-      setActiveTab(nextIsX82 ? 'hall-effect' : 'custom-led');
-    } else if (!nextIsX82 && activeTab === 'hall-effect') {
+      setActiveTab(nextIsHe ? 'hall-effect' : 'custom-led');
+    } else if (!nextIsHe && activeTab === 'hall-effect') {
       setActiveTab('custom-led');
-    } else if (nextIsX82 && activeTab === 'calibration') {
+    } else if (nextIsHe && activeTab === 'calibration') {
       setActiveTab('hall-effect');
     }
     setSelectedKeyIds(new Set());
@@ -960,8 +1011,8 @@ export function App() {
       pushToast(
         'success',
         config.language === 'vi'
-          ? `Đã áp dụng Hall Effect cho ${payloadKeys.length} phím trên X82 Pro HE`
-          : `Applied Hall Effect settings to ${payloadKeys.length} keys`
+          ? `Đã áp dụng Hall Effect cho ${payloadKeys.length} phím trên ${activeModel.name}`
+          : `Applied Hall Effect settings to ${payloadKeys.length} keys on ${activeModel.name}`
       );
     } catch (err) {
       pushToast('error', `${t.errPrefix}${(err as Error).message}`);
@@ -1034,7 +1085,7 @@ export function App() {
   };
 
   const tabs: Array<{ id: StudioTabId; label: string; icon: React.ReactNode }> = [
-    ...(isX82Active
+    ...(isHallEffectActive
       ? [
           {
             id: 'hall-effect' as StudioTabId,
@@ -1049,7 +1100,7 @@ export function App() {
       ? [{ id: 'tft-rtc' as StudioTabId, label: t.tabTftRtc, icon: <Monitor className="h-4 w-4" /> }]
       : []),
     { id: 'macro', label: t.tabMacro, icon: <Zap className="h-4 w-4" /> },
-    ...(!isX82Active
+    ...(!isHallEffectActive
       ? [{ id: 'calibration' as StudioTabId, label: t.tabCalibration, icon: <Wrench className="h-4 w-4" /> }]
       : []),
   ];
@@ -1085,7 +1136,7 @@ export function App() {
           activeMacroKeyId={activeTab === 'macro' ? selectedMacroKeyId : null}
           macroBoundKeyIds={macroBoundKeyIds}
           heConfig={x82HallEffect}
-          useDirectMatrixSlot={isX82Active}
+          useDirectMatrixSlot={isHallEffectActive}
           tftPreviewDataUrl={tftStagePreview}
           liveOverlayImageUrl={liveOverlayUrl}
           showLiveOverlay={showLiveOverlay}
@@ -1127,9 +1178,14 @@ export function App() {
         </nav>
 
         {/* Active Tab Workspace */}
-        {activeTab === 'hall-effect' && isX82Active && (
+        {activeTab === 'hall-effect' && isHallEffectActive && (
           <HallEffectTab
             lang={config.language}
+            deviceName={activeModel.name}
+            layoutKeys={activeLayout.keys}
+            minActuationMm={heSpec.minActuationMm}
+            maxActuationMm={heSpec.maxActuationMm}
+            stepMm={heSpec.stepMm}
             selectedKeyIds={selectedKeyIds}
             heConfig={x82HallEffect}
             applying={applyingHe}
@@ -1144,7 +1200,7 @@ export function App() {
         {activeTab === 'custom-led' && (
           <CustomLedTab
             lang={config.language}
-            isX82={isX82Active}
+            isX82={isHallEffectActive}
             layoutKeys={activeLayout.keys}
             boardWidthU={activeLayout.widthU}
             boardHeightU={activeLayout.heightU}

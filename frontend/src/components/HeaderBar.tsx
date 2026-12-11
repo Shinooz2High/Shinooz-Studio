@@ -1,5 +1,6 @@
 import React from 'react';
-import { Clock, Keyboard, Plug, Plus, Radio, RefreshCw, Settings } from 'lucide-react';
+import { Clock, Globe, Keyboard, Plug, Plus, Radio, RefreshCw, Settings } from 'lucide-react';
+import { isWebHidSupported, isWebMode } from '../api/client';
 import { TRANSLATIONS } from '../i18n/translations';
 import { KeyboardModelProfile, Language, StatusResponse } from '../types/studio';
 
@@ -53,6 +54,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               <h1 className="text-base font-semibold tracking-tight text-zinc-100 sm:text-lg">
                 Shinooz Studio
               </h1>
+              {isWebMode() && (
+                <span
+                  title={
+                    isWebHidSupported()
+                      ? 'Đang chạy trực tiếp trên trình duyệt qua WebHID'
+                      : 'Trình duyệt không hỗ trợ WebHID — hãy dùng Chrome/Edge'
+                  }
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                    isWebHidSupported()
+                      ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300'
+                      : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                  }`}
+                >
+                  <Globe className="h-3 w-3" />
+                  {isWebHidSupported() ? 'WebHID' : 'Cần Chrome/Edge'}
+                </span>
+              )}
               {/* Model Selector + Add Model Button */}
               <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#27272a] bg-[#18181c]">
                 <select

@@ -6,6 +6,11 @@ import {
   MONKA_3098_KEYS,
   TFT_SCREEN_RECT,
 } from './monka3098Layout';
+import {
+  AULA_WIN60_BOARD_HEIGHT_U,
+  AULA_WIN60_BOARD_WIDTH_U,
+  AULA_WIN60_HE_KEYS,
+} from './aulaWin60Layout';
 import { X82_BOARD_HEIGHT_U, X82_BOARD_WIDTH_U, X82_PRO_HE_KEYS } from './x82ProHeLayout';
 import { KeyboardLayoutId, KeyboardModelProfile } from '../types/studio';
 
@@ -123,17 +128,6 @@ const LAYOUT_65_KEYS: KeyDef[] = ATTACK_SHARK_X82_KEYS.filter((k) => k.y >= 1.25
   y: Number((k.y - 1.25).toFixed(2)),
 }));
 
-// 60% Layout (61 keys)
-const LAYOUT_60_KEYS: KeyDef[] = LAYOUT_65_KEYS.filter(
-  (k) => k.x < 15.0 && !['up', 'left', 'down', 'right'].includes(k.id)
-).map((k) => {
-  if (k.id === 'rshift') return { ...k, width: 2.75 };
-  if (k.id === 'ralt') return { ...k, x: 10.0, width: 1.25 };
-  if (k.id === 'fn') return { ...k, x: 11.25, width: 1.25 };
-  if (k.id === 'rctrl') return { ...k, x: 12.5, width: 2.5 };
-  return k;
-});
-
 export const LAYOUT_TEMPLATES: Record<KeyboardLayoutId, LayoutTemplate> = {
   '98': {
     id: '98',
@@ -163,11 +157,11 @@ export const LAYOUT_TEMPLATES: Record<KeyboardLayoutId, LayoutTemplate> = {
   },
   '60': {
     id: '60',
-    labelVi: '60% Mini (61 phím)',
-    labelEn: '60% Mini (61 Keys)',
-    widthU: 15.0,
-    heightU: 5.0,
-    keys: LAYOUT_60_KEYS,
+    labelVi: '60% Hall Effect (61 phím · Aula WIN 60 HE)',
+    labelEn: '60% Hall Effect (61 Keys · Aula WIN 60 HE)',
+    widthU: AULA_WIN60_BOARD_WIDTH_U,
+    heightU: AULA_WIN60_BOARD_HEIGHT_U,
+    keys: AULA_WIN60_HE_KEYS,
   },
 };
 
@@ -199,5 +193,61 @@ export const DEFAULT_KEYBOARD_MODELS: KeyboardModelProfile[] = [
     builtin: true,
     notes: 'Layout 75% Hall Effect (83 phím) · RY5088 Native HID · Rapid Trigger · SOCD · 8000Hz',
     webDriverUrl: '',
+  },
+  {
+    id: 'aula-win60-he',
+    name: 'Aula WIN 60 HE',
+    brand: 'Aula',
+    layout: '60',
+    vid: '2E3C',
+    pid: 'C365',
+    usagePage: 'FF1B',
+    protocol: 'aula_win60_hed',
+    hasTft: false,
+    builtin: true,
+    notes: 'Layout 60% Hall Effect (61 phím) · Aula HED HID · 0.08–3.4mm · Rapid Trigger · SOCD · 8000Hz',
+    webDriverUrl: 'https://hero.aulastar.com/',
+  },
+  {
+    id: 'aula-win60-he-pro',
+    name: 'Aula WIN 60 HE Pro',
+    brand: 'Aula',
+    layout: '60',
+    vid: '8089',
+    pid: '0009',
+    usagePage: 'FF12',
+    protocol: 'aula_win60_sayo',
+    hasTft: false,
+    builtin: true,
+    notes: 'Layout 60% Hall Effect (61 phím) · SayoDevice / HED HID · Beast Mode · Rapid Trigger · 8000Hz',
+    webDriverUrl: 'https://hero.aulastar.com/',
+  },
+  {
+    id: 'aula-win60-he-max',
+    name: 'Aula WIN 60 HE Max',
+    brand: 'Aula',
+    layout: '60',
+    vid: '1CA2',
+    pid: '1902',
+    usagePage: 'FFA0',
+    protocol: 'aula_win60_magnet',
+    hasTft: false,
+    builtin: true,
+    notes: 'Layout 60% Hall Effect (61 phím) · Magnet / HED HID · 0.01mm Ultra-Precision · SOCD · 8000Hz',
+    webDriverUrl: 'https://magnet.aulastar.com/',
+  },
+  {
+    id: 'aula-win60-he-se',
+    name: 'Aula WIN 60 HE SE',
+    brand: 'Aula',
+    layout: '60',
+    vid: '2E3C',
+    pid: 'C365',
+    usagePage: 'FF1B',
+    protocol: 'aula_win60_hed',
+    hasTft: false,
+    builtin: true,
+    notes: 'Layout 60% Hall Effect (61 phím) · Standard Edition · Aula HED HID · Rapid Trigger · SOCD · 8000Hz',
+    webDriverUrl: 'https://hero.aulastar.com/',
   },
 ];

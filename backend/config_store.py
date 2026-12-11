@@ -42,6 +42,23 @@ def _solid(color: list[int]) -> dict[str, list[int]]:
 
 
 VALID_LAYOUTS = ("98", "75_82", "65", "60")
+VALID_DEVICES = (
+    "monka-3098",
+    "x82-pro-he",
+    "aula-win60-he",
+    "aula-win60-he-pro",
+    "aula-win60-he-max",
+    "aula-win60-he-se",
+)
+
+BUILTIN_MODEL_IDS = (
+    "monka-3098-pro-v2",
+    "attack-shark-x82-pro-he",
+    "aula-win60-he",
+    "aula-win60-he-pro",
+    "aula-win60-he-max",
+    "aula-win60-he-se",
+)
 
 DEFAULT_MODELS: list[dict[str, Any]] = [
     {
@@ -71,6 +88,62 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "builtin": True,
         "notes": "Layout 75% Hall Effect (83 phím) · RY5088 Native HID · Rapid Trigger · SOCD · 8000Hz",
         "webDriverUrl": "",
+    },
+    {
+        "id": "aula-win60-he",
+        "name": "Aula WIN 60 HE",
+        "brand": "Aula",
+        "layout": "60",
+        "vid": "2E3C",
+        "pid": "C365",
+        "usagePage": "FF1B",
+        "protocol": "aula_win60_hed",
+        "hasTft": False,
+        "builtin": True,
+        "notes": "Layout 60% Hall Effect (61 phím) · Aula HED HID · 0.08–3.4mm · Rapid Trigger · SOCD · 8000Hz",
+        "webDriverUrl": "https://hero.aulastar.com/",
+    },
+    {
+        "id": "aula-win60-he-pro",
+        "name": "Aula WIN 60 HE Pro",
+        "brand": "Aula",
+        "layout": "60",
+        "vid": "8089",
+        "pid": "0009",
+        "usagePage": "FF12",
+        "protocol": "aula_win60_sayo",
+        "hasTft": False,
+        "builtin": True,
+        "notes": "Layout 60% Hall Effect (61 phím) · SayoDevice / HED HID · Beast Mode · Rapid Trigger · 8000Hz",
+        "webDriverUrl": "https://hero.aulastar.com/",
+    },
+    {
+        "id": "aula-win60-he-max",
+        "name": "Aula WIN 60 HE Max",
+        "brand": "Aula",
+        "layout": "60",
+        "vid": "1CA2",
+        "pid": "1902",
+        "usagePage": "FFA0",
+        "protocol": "aula_win60_magnet",
+        "hasTft": False,
+        "builtin": True,
+        "notes": "Layout 60% Hall Effect (61 phím) · Magnet / HED HID · 0.01mm Ultra-Precision · SOCD · 8000Hz",
+        "webDriverUrl": "https://magnet.aulastar.com/",
+    },
+    {
+        "id": "aula-win60-he-se",
+        "name": "Aula WIN 60 HE SE",
+        "brand": "Aula",
+        "layout": "60",
+        "vid": "2E3C",
+        "pid": "C365",
+        "usagePage": "FF1B",
+        "protocol": "aula_win60_hed",
+        "hasTft": False,
+        "builtin": True,
+        "notes": "Layout 60% Hall Effect (61 phím) · Standard Edition · Aula HED HID · Rapid Trigger · SOCD · 8000Hz",
+        "webDriverUrl": "https://hero.aulastar.com/",
     },
 ]
 
@@ -172,7 +245,7 @@ def normalize_config(raw: Any) -> dict[str, Any]:
                     "usagePage": _clean_hex4(m.get("usagePage")),
                     "protocol": str(m.get("protocol") or "custom").strip()[:32],
                     "hasTft": bool(m.get("hasTft", layout == "98")),
-                    "builtin": bool(m.get("builtin", mid in ("monka-3098-pro-v2", "attack-shark-x82-pro-he"))),
+                    "builtin": bool(m.get("builtin", mid in BUILTIN_MODEL_IDS)),
                     "notes": str(m.get("notes") or "")[:200],
                     "webDriverUrl": str(m.get("webDriverUrl") or "")[:200],
                 }
@@ -240,7 +313,7 @@ def normalize_config(raw: Any) -> dict[str, Any]:
         cfg["macros"] = normalize_macros(raw.get("macros"))
     if "macroBindings" in raw:
         cfg["macroBindings"] = normalize_macro_bindings(raw.get("macroBindings"))
-    if raw.get("activeDevice") in ("monka-3098", "x82-pro-he"):
+    if raw.get("activeDevice") in VALID_DEVICES:
         cfg["activeDevice"] = raw["activeDevice"]
     he = raw.get("x82HallEffect")
     if isinstance(he, dict):
@@ -267,10 +340,10 @@ def normalize_config(raw: Any) -> dict[str, Any]:
                     except (TypeError, ValueError):
                         return default
                 keys_out[str(kid)] = {
-                    "actuationMm": _f("actuationMm", 0.1, 3.3, 1.2),
+                    "actuationMm": _f("actuationMm", 0.01, 3.4, 1.2),
                     "rtEnabled": bool(entry.get("rtEnabled", False)),
-                    "rtPressMm": _f("rtPressMm", 0.02, 2.5, 0.2),
-                    "rtReleaseMm": _f("rtReleaseMm", 0.02, 2.5, 0.2),
+                    "rtPressMm": _f("rtPressMm", 0.01, 2.5, 0.2),
+                    "rtReleaseMm": _f("rtReleaseMm", 0.01, 2.5, 0.2),
                     "topDeadzoneMm": _f("topDeadzoneMm", 0.0, 1.0, 0.1),
                     "bottomDeadzoneMm": _f("bottomDeadzoneMm", 0.0, 1.0, 0.1),
                 }

@@ -111,7 +111,30 @@ export function buildGradientMap(
   return result;
 }
 
-export type ProceduralEffectId = 'rainbowWave' | 'cyberpunk' | 'matrix' | 'fire' | 'ocean';
+export type ProceduralEffectId =
+  | 'rainbowWave'
+  | 'cyberpunk'
+  | 'matrix'
+  | 'fire'
+  | 'ocean'
+  | 'rubyHeartbeat'
+  | 'ecgToHeart'
+  | 'sakuraRuby'
+  | 'crystalFrostHeart'
+  | 'heartSpiral';
+
+// Exact 20 ruby-red translucent keycaps forming the pixel heart on the user's Aula WIN 60 HE
+export const WIN60_RUBY_HEART_KEY_IDS = new Set([
+  '8', '9', 'minus', 'equal',
+  'u', 'i', 'o', 'p', 'lbracket', 'rbracket',
+  'j', 'k', 'l', 'semicolon', 'quote',
+  'm', 'comma', 'period', 'slash',
+  'ralt',
+]);
+
+// Heart center in normalized 15U x 5U coordinates (around 'k'/'l' and 'i'/'o')
+const HEART_CX = 10.2 / 15.0;
+const HEART_CY = 1.9 / 5.0;
 
 export function generateProceduralAnimation(
   effect: ProceduralEffectId,
@@ -120,18 +143,33 @@ export function generateProceduralAnimation(
   boardWidthU = BOARD_WIDTH_U,
   boardHeightU = BOARD_HEIGHT_U
 ): { frames: Array<Record<string, RgbColor>>; delaysMs: number[] } {
-  const frameCount = 24;
+  const isWin60HeartEffect =
+    effect === 'rubyHeartbeat' ||
+    effect === 'ecgToHeart' ||
+    effect === 'sakuraRuby' ||
+    effect === 'crystalFrostHeart' ||
+    effect === 'heartSpiral';
+  const frameCount = isWin60HeartEffect ? 36 : 24;
   const frames: Array<Record<string, RgbColor>> = [];
-  const delaysMs = Array(frameCount).fill(45);
+  const delaysMs = Array(frameCount).fill(isWin60HeartEffect ? 42 : 45);
 
   for (let f = 0; f < frameCount; f++) {
     const phase = f / frameCount;
     const frame: Record<string, RgbColor> = {};
 
+    // Lub-dub heartbeat envelope (peaks around phase 0.14 and 0.30)
+    const lub = Math.exp(-Math.pow((phase - 0.14) / 0.055, 2));
+    const dub = Math.exp(-Math.pow((phase - 0.30) / 0.065, 2)) * 1.15;
+    const beat = Math.min(1, lub * 0.85 + dub);
+
     for (const k of keys) {
       const slot = keyMap[k.id] ?? k.defaultSlot;
       const nx = (k.x + k.width / 2) / boardWidthU;
       const ny = (k.y + k.height / 2) / boardHeightU;
+      const isHeart = WIN60_RUBY_HEART_KEY_IDS.has(k.id);
+      const dxH = (nx - HEART_CX) * 1.6;
+      const dyH = ny - HEART_CY;
+      const distH = Math.sqrt(dxH * dxH + dyH * dyH);
       let rgb: RgbColor = [0, 0, 0];
 
       if (effect === 'rainbowWave') {
@@ -162,6 +200,94 @@ export function generateProceduralAnimation(
         const w2 = Math.cos((ny * 1.5 - phase) * Math.PI * 2) * 0.5 + 0.5;
         const mix = w1 * 0.65 + w2 * 0.35;
         rgb = lerpColor([4, 48, 128], [24, 230, 215], mix);
+      } else if (effect === 'rubyHeartbeat') {
+        if (isHeart) {
+          // Deep ruby resting -> scarlet -> white-hot crimson core on double beat
+          const coreBoost = Math.max(0, 1 - distH * 2.2) * beat;
+          const base = lerpColor([95, 0, 12], [255, 12, 32], beat);
+          rgb = lerpColor(base, [255, 195, 205], coreBoost * 0.75);
+        } else {
+          // Crystal ice-cyan shockwave radiating from heart on each beat
+          const ringR = ((phase - 0.24 + 1) % 1) * 1.45;
+          const ring = Math.exp(-Math.pow((distH - ringR) / 0.14, 2)) * (1 - ringR * 0.55);
+          const ambient = lerpColor([14, 28, 48], [45, 95, 140], 0.35 + 0.25 * Math.sin((nx * 2 - phase) * Math.PI * 2));
+          if (k.id === 'esc') {
+            rgb = lerpColor([255, 130, 175], [255, 235, 245], 0.4 + 0.6 * beat);
+          } else if (k.id === '0') {
+            // Diamond sparkle in the center notch of the heart
+            rgb = lerpColor([140, 220, 255], [255, 255, 255], beat);
+          } else {
+            rgb = lerpColor(ambient, [175, 245, 255], Math.min(1, ring * 1.15));
+          }
+        }
+      } else if (effect === 'ecgToHeart') {
+        // ECG pulse sweeps across left clear half (phase 0..0.55), then triggers ruby heart flash (phase 0.52..0.95)
+        const headX = phase * 1.35;
+        const hitHeart = Math.exp(-Math.pow((phase - 0.58) / 0.08, 2)) + 0.75 * Math.exp(-Math.pow((phase - 0.72) / 0.10, 2));
+        const heartGlow = Math.min(1, hitHeart);
+        if (isHeart) {
+          const base = lerpColor([75, 0, 10], [255, 15, 35], heartGlow);
+          rgb = lerpColor(base, [255, 210, 215], Math.pow(heartGlow, 2) * 0.7);
+        } else {
+          // ECG waveform path y(x) across left clear region
+          let targetY = 0.50;
+          if (nx > 0.16 && nx < 0.25) targetY = 0.35;
+          else if (nx >= 0.25 && nx < 0.33) targetY = 0.10; // sharp R-peak up!
+          else if (nx >= 0.33 && nx < 0.41) targetY = 0.82; // S-dip down!
+          else if (nx >= 0.41 && nx < 0.52) targetY = 0.45;
+          const distTrail = headX - nx;
+          const onWave = distTrail >= 0 && distTrail < 0.32 ? Math.exp(-distTrail * 8.5) : 0;
+          const yMatch = Math.exp(-Math.pow((ny - targetY) / 0.24, 2));
+          const trace = onWave * yMatch;
+          const bg: RgbColor = k.id === 'esc' ? [90, 35, 60] : [8, 18, 32];
+          const beam = lerpColor([0, 215, 255], [240, 252, 255], Math.min(1, onWave * 1.4));
+          rgb = lerpColor(bg, beam, Math.min(1, trace * 1.4));
+        }
+      } else if (effect === 'sakuraRuby') {
+        const breathe = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+        if (isHeart) {
+          const shimmer = 0.5 + 0.5 * Math.sin((nx * 6 + ny * 4 - phase * 2) * Math.PI * 2);
+          const ruby = lerpColor([135, 0, 22], [255, 28, 60], 0.45 + 0.55 * breathe);
+          rgb = lerpColor(ruby, [255, 170, 195], shimmer * 0.35);
+        } else if (k.id === 'esc') {
+          rgb = lerpColor([255, 105, 165], [255, 235, 245], breathe);
+        } else {
+          // Soft drifting sakura petals over crystal ice-white base
+          const drift = Math.sin((nx * 3.0 + ny * 2.2 - phase * 2.0) * Math.PI * 2) * 0.5 + 0.5;
+          const sparkle = Math.pow(Math.max(0, Math.sin((nx * 13.7 + ny * 9.3 + phase * 6.0) * Math.PI)), 8);
+          const base = lerpColor([38, 22, 46], [255, 155, 200], drift * 0.72);
+          rgb = lerpColor(base, [255, 248, 255], sparkle * 0.9);
+        }
+      } else if (effect === 'crystalFrostHeart') {
+        if (isHeart) {
+          // Molten ruby embers inside the heart
+          const ember = Math.sin((nx * 9 - phase * 4) * Math.PI) * 0.5 + 0.5;
+          const core = Math.max(0, 1 - distH * 2.0);
+          rgb = lerpColor([155, 0, 15], [255, 45, 30], 0.4 + 0.6 * ember);
+          rgb = lerpColor(rgb, [255, 185, 120], core * ember * 0.45);
+        } else {
+          // Glacial ice-blue & frost-white aurora across clear crystal keys
+          const aurora = Math.sin((nx * 2.4 - ny * 1.1 + phase * 2) * Math.PI * 2) * 0.5 + 0.5;
+          const glint = Math.pow(Math.max(0, Math.cos((nx * 11 - ny * 7 - phase * 4) * Math.PI)), 10);
+          if (k.id === '0') {
+            rgb = lerpColor([180, 245, 255], [255, 255, 255], 0.5 + 0.5 * aurora);
+          } else {
+            const ice = lerpColor([12, 72, 165], [140, 235, 255], aurora);
+            rgb = lerpColor(ice, [255, 255, 255], glint * 0.85);
+          }
+        }
+      } else if (effect === 'heartSpiral') {
+        const angle = Math.atan2(dyH, dxH); // -PI..PI
+        const normAngle = (angle + Math.PI) / (Math.PI * 2); // 0..1
+        const spiral = (normAngle - phase + distH * 0.55 + 2) % 1;
+        const beam = Math.pow(Math.max(0, 1 - Math.min(spiral, 1 - spiral) * 4.5), 2);
+        if (isHeart) {
+          const base = lerpColor([110, 0, 18], [255, 18, 42], 0.35 + 0.65 * beam);
+          rgb = lerpColor(base, [255, 210, 220], Math.pow(beam, 2) * 0.65);
+        } else {
+          const base = lerpColor([10, 16, 30], [70, 195, 255], beam * 0.75);
+          rgb = lerpColor(base, [255, 255, 255], Math.pow(beam, 2) * 0.9);
+        }
       }
 
       frame[String(slot)] = rgb;
