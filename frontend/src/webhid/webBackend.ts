@@ -20,6 +20,19 @@ import type {
   TftProgressResponse,
 } from '../types/studio';
 import {
+  AULA_HED_PID,
+  AULA_HED_REPORT_ID,
+  AULA_HED_USAGE_PAGE,
+  AULA_HED_VID,
+  AULA_MAGNET_PIDS,
+  AULA_MAGNET_USAGE_PAGE,
+  AULA_MAGNET_VID,
+  AULA_SAYO_PID,
+  AULA_SAYO_USAGE_PAGE_FS,
+  AULA_SAYO_USAGE_PAGE_HS,
+  AULA_SAYO_VID,
+  AULA_SE_ALT_PID,
+  AULA_SE_ALT_VID,
   FEA_CMD_GET_USERPIC,
   MONKA_MI02_USAGE,
   MONKA_MI02_USAGE_PAGE,
@@ -37,6 +50,12 @@ import {
   buildBuiltinModePackets,
   buildCustomRgbPackets,
   buildGameModePackets,
+  buildHedCustomRgbPackets,
+  buildHedDeadbandPackets,
+  buildHedLightPacket,
+  buildHedPollingRatePacket,
+  buildHedSocdPackets,
+  buildHedTriggerPacket,
   buildMonkaCmdPacket,
   buildRtcPackets,
   buildRyGetVersionPacket,
@@ -55,6 +74,41 @@ import {
   parseReadbackBuffer,
   travelScaleFromVersion,
 } from './protocols';
+
+const AULA_DEVICE_IDS: readonly DeviceId[] = [
+  'aula-win60-he',
+  'aula-win60-he-pro',
+  'aula-win60-he-max',
+  'aula-win60-he-se',
+];
+
+function isAulaDevice(id: DeviceId): boolean {
+  return AULA_DEVICE_IDS.includes(id);
+}
+
+const ALL_KEYBOARD_FILTERS: Array<{
+  vendorId?: number;
+  productId?: number;
+  usagePage?: number;
+  usage?: number;
+}> = [
+  // Aula WIN 60 HE / SE (HED)
+  { vendorId: AULA_HED_VID, productId: AULA_HED_PID, usagePage: AULA_HED_USAGE_PAGE },
+  // Aula WIN 60 HE Pro (Sayo)
+  { vendorId: AULA_SAYO_VID, productId: AULA_SAYO_PID, usagePage: AULA_SAYO_USAGE_PAGE_HS },
+  { vendorId: AULA_SAYO_VID, productId: AULA_SAYO_PID, usagePage: AULA_SAYO_USAGE_PAGE_FS },
+  // Aula WIN 60 HE Max (Magnet)
+  { vendorId: AULA_MAGNET_VID, productId: AULA_MAGNET_PIDS[0], usagePage: AULA_MAGNET_USAGE_PAGE },
+  { vendorId: AULA_MAGNET_VID, productId: AULA_MAGNET_PIDS[1], usagePage: AULA_MAGNET_USAGE_PAGE },
+  // Aula WIN 60 HE SE alt
+  { vendorId: AULA_SE_ALT_VID, productId: AULA_SE_ALT_PID },
+  // Monka 3098 Pro v2
+  { vendorId: MONKA_VID, productId: MONKA_PID, usagePage: MONKA_MI03_USAGE_PAGE },
+  { vendorId: MONKA_VID, productId: MONKA_PID, usagePage: MONKA_MI02_USAGE_PAGE },
+  // Attack Shark X82 Pro HE
+  { vendorId: RY5088_VID, productId: RY5088_PIDS[0], usagePage: RY5088_USAGE_PAGE, usage: RY5088_USAGE },
+  { vendorId: RY5088_VID, productId: RY5088_PIDS[1], usagePage: RY5088_USAGE_PAGE, usage: RY5088_USAGE },
+];
 
 // Minimal WebHID DOM type declarations (avoids requiring @types/w3c-web-hid)
 interface WebHidCollectionInfo {
@@ -187,6 +241,7 @@ class WebHidStudioBackend {
   private monkaMi03: WebHidDevice | null = null;
   private monkaMi02: WebHidDevice | null = null;
   private x82Dev: WebHidDevice | null = null;
+  private aulaDev: WebHidDevice | null = null;
   private x82TravelScale = 200;
   private lastTimeSync: string | null = null;
   private lastError: string | null = null;
@@ -269,12 +324,14 @@ class WebHidStudioBackend {
     }
   }
 
-  private async bindDevicesFromList(devices: WebHidDevice[]): Promise<void> {
+  private async bindDevicesFromList(devices: WebHidDevice[]): Promise<DeviceId | null> {
+    let matchedDevice: DeviceId | null = null;
     for (const dev of devices) {
       if (dev.vendorId === MONKA_VID && dev.productId === MONKA_PID) {
         if (hasCollection(dev, MONKA_MI03_USAGE_PAGE, MONKA_MI03_USAGE)) {
           if (!dev.opened) await dev.open();
           this.monkaMi03 = dev;
+          matchedDevice = 'monka-3098';
         } else if (hasCollection(dev, MONKA_MI02_USAGE_PAGE, MONKA_MI02_USAGE)) {
           if (!dev.opened) await dev.open();
           this.monkaMi02 = dev;
@@ -286,19 +343,71 @@ class WebHidStudioBackend {
       ) {
         if (!dev.opened) await dev.open();
         this.x82Dev = dev;
+        matchedDevice = 'x82-pro-he';
         await this.probeX82Version();
+      } else if (
+        (dev.vendorId === AULA_HED_VID &&
+          dev.productId === AULA_HED_PID &&
+          hasCollection(dev, AULA_HED_USAGE_PAGE)) ||
+        (dev.vendorId === AULA_SAYO_VID &&
+          dev.productId === AULA_SAYO_PID &&
+          (hasCollection(dev, AULA_SAYO_USAGE_PAGE_HS) || hasCollection(dev, AULA_SAYO_USAGE_PAGE_FS))) ||
+        (dev.vendorId === AULA_MAGNET_VID &&
+          (AULA_MAGNET_PIDS as readonly number[]).includes(dev.productId) &&
+          hasCollection(dev, AULA_MAGNET_USAGE_PAGE)) ||
+        (dev.vendorId === AULA_SE_ALT_VID && dev.productId === AULA_SE_ALT_PID)
+      ) {
+        if (!dev.opened) await dev.open();
+        this.aulaDev = dev;
+        if (dev.vendorId === AULA_SAYO_VID) matchedDevice = 'aula-win60-he-pro';
+        else if (dev.vendorId === AULA_MAGNET_VID) matchedDevice = 'aula-win60-he-max';
+        else if (dev.vendorId === AULA_SE_ALT_VID) matchedDevice = 'aula-win60-he-se';
+        else matchedDevice = isAulaDevice(this.activeDevice) ? this.activeDevice : 'aula-win60-he';
       }
     }
+    return matchedDevice;
   }
 
   private isConnected(): boolean {
     if (this.activeDevice === 'x82-pro-he') {
       return Boolean(this.x82Dev?.opened);
     }
+    if (isAulaDevice(this.activeDevice)) {
+      return Boolean(this.aulaDev?.opened);
+    }
     return Boolean(this.monkaMi03?.opened);
   }
 
+  private async sendAulaHedReport(body63: Uint8Array<ArrayBuffer>, delayMs = 8): Promise<void> {
+    const dev = this.aulaDev;
+    if (!dev?.opened) {
+      throw new Error('Bàn phím Aula WIN 60 HE chưa được kết nối WebHID. Hãy bấm "Kết nối".');
+    }
+    await dev.sendReport(AULA_HED_REPORT_ID, body63);
+    if (delayMs > 0) await sleep(delayMs);
+  }
+
   private buildStatus(): StatusResponse {
+    if (isAulaDevice(this.activeDevice)) {
+      const connected = Boolean(this.aulaDev?.opened);
+      return {
+        connected,
+        activeDevice: this.activeDevice,
+        device: connected && this.aulaDev
+          ? {
+              vid: `0x${this.aulaDev.vendorId.toString(16).toUpperCase().padStart(4, '0')}`,
+              pid: `0x${this.aulaDev.productId.toString(16).toUpperCase().padStart(4, '0')}`,
+              manufacturer: 'Aula (WebHID)',
+              product: this.aulaDev.productName || 'Aula WIN 60 HE',
+            }
+          : null,
+        streaming: { active: this.streamingActive, mode: this.streamMode, fps: this.streamFps },
+        lastTimeSync: this.lastTimeSync,
+        appVersion: APP_VERSION,
+        error: this.lastError,
+      };
+    }
+
     if (this.activeDevice === 'x82-pro-he') {
       const connected = Boolean(this.x82Dev?.opened);
       return {
@@ -436,28 +545,19 @@ class WebHidStudioBackend {
       throw new Error(msg);
     }
 
-    const filters =
-      this.activeDevice === 'x82-pro-he'
-        ? RY5088_PIDS.map((pid) => ({
-            vendorId: RY5088_VID,
-            productId: pid,
-            usagePage: RY5088_USAGE_PAGE,
-            usage: RY5088_USAGE,
-          }))
-        : [
-            { vendorId: MONKA_VID, productId: MONKA_PID, usagePage: MONKA_MI03_USAGE_PAGE },
-            { vendorId: MONKA_VID, productId: MONKA_PID, usagePage: MONKA_MI02_USAGE_PAGE },
-          ];
-
-    const selected = await hid.requestDevice({ filters });
+    const selected = await hid.requestDevice({ filters: ALL_KEYBOARD_FILTERS });
     const allGranted = await hid.getDevices();
-    await this.bindDevicesFromList([...allGranted, ...selected]);
+    const matchedFromSelected = await this.bindDevicesFromList(selected);
+    const matchedFromAll = await this.bindDevicesFromList(allGranted);
+    const detected = matchedFromSelected ?? matchedFromAll;
+    if (detected && !this.isConnected()) {
+      this.activeDevice = detected;
+      this.persistConfig({ ...this.config, activeDevice: detected });
+    }
 
     if (!this.isConnected()) {
       const msg =
-        this.activeDevice === 'x82-pro-he'
-          ? 'Chưa chọn đúng cổng HID Attack Shark X82 Pro HE (0x3151). Hãy thử lại và chọn thiết bị trong hộp thoại trình duyệt.'
-          : 'Chưa chọn đúng cổng HID Monka 3098 Pro v2 (0x05AC:0x024F). Hãy chọn thiết bị có Usage Page FF13 trong hộp thoại trình duyệt.';
+        'Chưa chọn thiết bị bàn phím trong hộp thoại WebHID. Hãy cắm cáp USB bàn phím (Monka 3098 Pro v2, Attack Shark X82 Pro HE, hoặc Aula WIN 60 HE) và đóng phần mềm driver gốc nếu đang mở.';
       this.lastError = msg;
       throw new Error(msg);
     }
@@ -533,6 +633,13 @@ class WebHidStudioBackend {
 
   async saveCustomFlash(colors: Record<string, RgbColor>, brightness: number): Promise<{ ok: boolean }> {
     await this.stopStream();
+    if (isAulaDevice(this.activeDevice)) {
+      const packets = buildHedCustomRgbPackets(colors, 0, Math.min(4, Math.max(0, brightness)), true);
+      await this.enqueue(async () => {
+        for (const p of packets) await this.sendAulaHedReport(p, 8);
+      });
+      return { ok: true };
+    }
     if (this.activeDevice === 'x82-pro-he') {
       const packets = buildRyUserPicPackets(colors, 0, Math.min(4, Math.max(0, brightness)), true);
       await this.enqueue(async () => {
@@ -554,6 +661,19 @@ class WebHidStudioBackend {
     direction: number;
   }): Promise<{ ok: boolean }> {
     await this.stopStream();
+    if (isAulaDevice(this.activeDevice)) {
+      const pkt = buildHedLightPacket(
+        payload.mode,
+        payload.color,
+        Math.min(4, payload.brightness),
+        Math.min(4, payload.speed),
+        payload.direction,
+        payload.rainbow,
+        payload.mode !== 19,
+      );
+      await this.enqueue(() => this.sendAulaHedReport(pkt, 10));
+      return { ok: true };
+    }
     if (this.activeDevice === 'x82-pro-he') {
       const pkt = buildRyLedModePacket(
         payload.mode,
@@ -676,7 +796,12 @@ class WebHidStudioBackend {
         const delayMs = Math.max(20, payload.delaysMs[frameIdx % payload.delaysMs.length] ?? 60);
         const t0 = performance.now();
         try {
-          if (this.activeDevice === 'x82-pro-he') {
+          if (isAulaDevice(this.activeDevice)) {
+            const pkts = buildHedCustomRgbPackets(frame, 0, 4, frameIdx === 0);
+            await this.enqueue(async () => {
+              for (const p of pkts) await this.sendAulaHedReport(p, 2);
+            });
+          } else if (this.activeDevice === 'x82-pro-he') {
             const vals = Object.values(frame);
             const avg: RgbColor = vals.length
               ? [
@@ -886,6 +1011,42 @@ class WebHidStudioBackend {
         hallEffect: true,
         hasTft: false,
       },
+      {
+        id: 'aula-win60-he',
+        name: 'Aula WIN 60 HE',
+        layout: '60',
+        detected: Boolean(this.aulaDev),
+        connected: Boolean(this.aulaDev?.opened),
+        hallEffect: true,
+        hasTft: false,
+      },
+      {
+        id: 'aula-win60-he-pro',
+        name: 'Aula WIN 60 HE Pro',
+        layout: '60',
+        detected: Boolean(this.aulaDev),
+        connected: Boolean(this.aulaDev?.opened),
+        hallEffect: true,
+        hasTft: false,
+      },
+      {
+        id: 'aula-win60-he-max',
+        name: 'Aula WIN 60 HE Max',
+        layout: '60',
+        detected: Boolean(this.aulaDev),
+        connected: Boolean(this.aulaDev?.opened),
+        hallEffect: true,
+        hasTft: false,
+      },
+      {
+        id: 'aula-win60-he-se',
+        name: 'Aula WIN 60 HE SE',
+        layout: '60',
+        detected: Boolean(this.aulaDev),
+        connected: Boolean(this.aulaDev?.opened),
+        hallEffect: true,
+        hasTft: false,
+      },
     ];
     return { activeDevice: this.activeDevice, devices };
   }
@@ -908,6 +1069,26 @@ class WebHidStudioBackend {
       bottomDeadzoneMm: number;
     }>,
   ): Promise<{ ok: boolean; applied: number; travelScale: number }> {
+    if (isAulaDevice(this.activeDevice)) {
+      await this.enqueue(async () => {
+        const deadband: Record<number, [number, number]> = {};
+        for (const k of keys) {
+          const pkt = buildHedTriggerPacket({
+            keyIndices: [k.matrixIndex],
+            actuationMm: k.actuationMm,
+            rtEnabled: k.rtEnabled,
+            rtPressMm: k.rtPressMm,
+            rtReleaseMm: k.rtReleaseMm,
+          });
+          await this.sendAulaHedReport(pkt, 8);
+          deadband[k.matrixIndex] = [k.topDeadzoneMm, k.bottomDeadzoneMm];
+        }
+        for (const p of buildHedDeadbandPackets(deadband)) {
+          await this.sendAulaHedReport(p, 8);
+        }
+      });
+      return { ok: true, applied: keys.length, travelScale: 100 };
+    }
     await this.enqueue(async () => {
       for (const k of keys) {
         const pkts = buildRyMagnetismPackets({ ...k, scale: this.x82TravelScale });
@@ -924,6 +1105,13 @@ class WebHidStudioBackend {
     rtA?: boolean;
     rtB?: boolean;
   }): Promise<{ ok: boolean }> {
+    if (isAulaDevice(this.activeDevice)) {
+      const pkts = buildHedSocdPackets([[payload.matrixIndexA, payload.matrixIndexB]], payload.enable, 0);
+      await this.enqueue(async () => {
+        for (const p of pkts) await this.sendAulaHedReport(p, 10);
+      });
+      return { ok: true };
+    }
     const pkts = buildRySocdPackets(payload);
     await this.enqueue(async () => {
       for (const p of pkts) await this.sendRyFeature(p, 10);
@@ -932,11 +1120,18 @@ class WebHidStudioBackend {
   }
 
   async setPollingRate(hz: number): Promise<{ ok: boolean; hz: number }> {
+    if (isAulaDevice(this.activeDevice)) {
+      await this.enqueue(() => this.sendAulaHedReport(buildHedPollingRatePacket(hz), 12));
+      return { ok: true, hz };
+    }
     await this.enqueue(() => this.sendRyFeature(buildRyPollingRatePacket(hz), 12));
     return { ok: true, hz };
   }
 
   async setHeProfile(profile: number): Promise<{ ok: boolean; profile: number }> {
+    if (isAulaDevice(this.activeDevice)) {
+      return { ok: true, profile };
+    }
     await this.enqueue(() => this.sendRyFeature(buildRyProfilePacket(profile), 12));
     return { ok: true, profile };
   }

@@ -619,3 +619,246 @@ export function buildRyPollingRatePacket(hz: number): Uint8Array<ArrayBuffer> {
 export function buildRyProfilePacket(profileIdx: number): Uint8Array<ArrayBuffer> {
   return encodeRyPacket([FEA_CMD_SET_PROFILE, clampInt(profileIdx, 0, 3)], 'bit7');
 }
+
+// ============================================================================
+// Aula WIN 60 HE / SE / Pro / Max (HED Output Report ID 0x01, 63-byte body)
+// ============================================================================
+
+export const AULA_HED_VID = 0x2e3c;
+export const AULA_HED_PID = 0xc365;
+export const AULA_HED_USAGE_PAGE = 0xff1b;
+export const AULA_HED_REPORT_ID = 0x01;
+export const AULA_HED_BODY_LEN = 63;
+
+export const AULA_SAYO_VID = 0x8089;
+export const AULA_SAYO_PID = 0x0009;
+export const AULA_SAYO_USAGE_PAGE_HS = 0xff12;
+export const AULA_SAYO_USAGE_PAGE_FS = 0xff11;
+
+export const AULA_MAGNET_VID = 0x1ca2;
+export const AULA_MAGNET_PIDS = [0x1902, 0x1901] as const;
+export const AULA_MAGNET_USAGE_PAGE = 0xffa0;
+
+export const AULA_SE_ALT_VID = 0x38a6;
+export const AULA_SE_ALT_PID = 0x291a;
+
+export const HED_CMD_LIGHT = 7;
+export const HED_CMD_CUSTOM_LIGHT = 9;
+export const HED_CMD_TRIGGER = 33;
+export const HED_CMD_PRCS_SOCD = 36;
+export const HED_CMD_DEADBAND = 38;
+export const HED_LIGHT_MODE_CUSTOM = 10;
+export const HED_CUSTOM_TABLE_BYTES = 396;
+export const HED_CUSTOM_CHUNK_SIZE = 54;
+export const HED_DEADBAND_TABLE_BYTES = 264;
+
+export const WIN60_MATRIX_TO_HID: Record<number, number> = {
+  22: 0x29, 23: 0x1e, 24: 0x1f, 25: 0x20, 26: 0x21, 27: 0x22, 28: 0x23,
+  29: 0x24, 30: 0x25, 31: 0x26, 32: 0x27, 33: 0x2d, 34: 0x2e, 36: 0x2a,
+  44: 0x2b, 45: 0x14, 46: 0x1a, 47: 0x08, 48: 0x15, 49: 0x17, 50: 0x1c,
+  51: 0x18, 52: 0x0c, 53: 0x12, 54: 0x13, 55: 0x2f, 56: 0x30, 58: 0x31,
+  66: 0x39, 68: 0x04, 69: 0x16, 70: 0x07, 71: 0x09, 72: 0x0a, 73: 0x0b,
+  74: 0x0d, 75: 0x0e, 76: 0x0f, 77: 0x33, 78: 0x34, 80: 0x28,
+  88: 0xe1, 90: 0x1d, 91: 0x1b, 92: 0x06, 93: 0x19, 94: 0x05, 95: 0x11,
+  96: 0x10, 97: 0x36, 98: 0x37, 99: 0x38, 100: 0xe5,
+  110: 0xe0, 111: 0xe3, 112: 0xe2, 116: 0x2c, 119: 0xe6, 120: 0x65, 121: 0xe4, 122: 0xfa,
+};
+
+const HED_POLL_CODES: Record<number, number> = {
+  125: 1,
+  250: 2,
+  500: 3,
+  1000: 4,
+  2000: 5,
+  4000: 6,
+  8000: 7,
+};
+
+/** Build 63-byte HED body (WebHID passes Report ID 0x01 separately to sendReport). */
+function hedBody(cmd: number): Uint8Array<ArrayBuffer> {
+  const body = new Uint8Array(AULA_HED_BODY_LEN);
+  body[0] = cmd & 0xff; // buf[1] in 64-byte wire packet
+  return body;
+}
+
+function hedKeymask(indices: number[]): Uint8Array {
+  const mask = new Uint8Array(22);
+  for (const rawIdx of indices) {
+    const idx = Math.trunc(rawIdx);
+    if (idx >= 0 && idx < 176) {
+      mask[idx % 22] |= 1 << Math.floor(idx / 22);
+    }
+  }
+  return mask;
+}
+
+export function buildHedLightPacket(
+  mode: number,
+  color: RgbColor = [0, 225, 255],
+  brightness = 4,
+  speed = 3,
+  direction = 0,
+  rainbow = false,
+  powerOn = true,
+): Uint8Array<ArrayBuffer> {
+  const b = hedBody(HED_CMD_LIGHT);
+  b[4] = 14;
+  b[5] = clampByte(mode);
+  b[6] = clampInt(brightness, 0, 4);
+  b[7] = clampInt(speed, 0, 4);
+  b[8] = clampByte(color[0] ?? 0);
+  b[9] = clampByte(color[1] ?? 0);
+  b[10] = clampByte(color[2] ?? 0);
+  b[14] = clampInt(direction, 0, 3);
+  b[15] = rainbow ? 1 : 0;
+  b[16] = powerOn ? 0 : 1;
+  return b;
+}
+
+export function buildHedCustomRgbPackets(
+  colors: Record<string, RgbColor>,
+  slot = 0,
+  brightness = 4,
+  switchToCustom = true,
+): Uint8Array<ArrayBuffer>[] {
+  const table = new Uint8Array(HED_CUSTOM_TABLE_BYTES);
+  for (const [k, rgb] of Object.entries(colors || {})) {
+    const idx = Number.parseInt(k, 10);
+    const off = idx * 3;
+    if (Number.isFinite(idx) && off >= 0 && off + 2 < HED_CUSTOM_TABLE_BYTES) {
+      table[off] = clampByte(rgb[0] ?? 0);
+      table[off + 1] = clampByte(rgb[1] ?? 0);
+      table[off + 2] = clampByte(rgb[2] ?? 0);
+    }
+  }
+
+  const packets: Uint8Array<ArrayBuffer>[] = [];
+  for (let page = 0, start = 0; start < HED_CUSTOM_TABLE_BYTES; page++, start += HED_CUSTOM_CHUNK_SIZE) {
+    const part = table.subarray(start, Math.min(start + HED_CUSTOM_CHUNK_SIZE, HED_CUSTOM_TABLE_BYTES));
+    const b = hedBody(HED_CMD_CUSTOM_LIGHT);
+    b[1] = slot & 0x01;
+    b[2] = (page >> 8) & 0xff;
+    b[3] = page & 0xff;
+    b[4] = part.length;
+    b.set(part, 5);
+    packets.push(b);
+  }
+  if (switchToCustom) {
+    packets.push(buildHedLightPacket(HED_LIGHT_MODE_CUSTOM, [255, 255, 255], brightness, 3, 0));
+  }
+  return packets;
+}
+
+export function buildHedTriggerPacket(opts: {
+  keyIndices: number[];
+  actuationMm: number;
+  rtEnabled: boolean;
+  rtPressMm: number;
+  rtReleaseMm: number;
+}): Uint8Array<ArrayBuffer> {
+  const travelRaw = clampInt(Math.max(0.01, Math.min(4.0, opts.actuationMm)) * 100, 1, 400);
+  const i1Raw = clampInt(Math.max(0.01, Math.min(2.5, opts.rtPressMm)) * 100, 1, 250);
+  const i2Raw = clampInt(Math.max(0.01, Math.min(2.5, opts.rtReleaseMm)) * 100, 1, 250);
+  const mode = opts.rtEnabled ? 13 : 0;
+  const mask = hedKeymask(opts.keyIndices);
+
+  const b = hedBody(HED_CMD_TRIGGER);
+  b[4] = 24;
+  b[5] = mode & 0xff;
+  b.set(mask, 6);
+  b[28] = travelRaw & 0xff;
+  b[29] = travelRaw & 0xff;
+  b[30] = i1Raw & 0xff;
+  b[31] = i2Raw & 0xff;
+  b[32] = (travelRaw >> 8) & 0xff;
+  b[33] = (travelRaw >> 8) & 0xff;
+  b[34] = (i1Raw >> 8) & 0xff;
+  b[35] = (i2Raw >> 8) & 0xff;
+  return b;
+}
+
+export function buildHedDeadbandPackets(
+  deadbandByIndex: Record<number, [number, number]>,
+  defaultTopMm = 0.02,
+  defaultBottomMm = 0.02,
+): Uint8Array<ArrayBuffer>[] {
+  const toByte = (mm: number) => clampInt(Math.max(0, Math.min(2.55, mm)) * 100, 0, 255);
+  const values = new Uint8Array(HED_DEADBAND_TABLE_BYTES);
+  const defTop = toByte(defaultTopMm);
+  const defBot = toByte(defaultBottomMm);
+  for (const idxStr of Object.keys(WIN60_MATRIX_TO_HID)) {
+    const idx = Number(idxStr);
+    values[idx * 2] = defTop;
+    values[idx * 2 + 1] = defBot;
+  }
+  for (const [idxStr, [topMm, botMm]] of Object.entries(deadbandByIndex)) {
+    const idx = Number(idxStr);
+    if (idx >= 0 && idx < 132) {
+      values[idx * 2] = toByte(topMm);
+      values[idx * 2 + 1] = toByte(botMm);
+    }
+  }
+
+  const packets: Uint8Array<ArrayBuffer>[] = [];
+  const chunkSize = 58;
+  for (let page = 0, start = 0; start < values.length; page++, start += chunkSize) {
+    const part = values.subarray(start, Math.min(start + chunkSize, values.length));
+    const b = hedBody(HED_CMD_DEADBAND);
+    b[1] = 1;
+    b[2] = (page >> 8) & 0xff;
+    b[3] = page & 0xff;
+    b[4] = part.length;
+    b.set(part, 5);
+    packets.push(b);
+  }
+  return packets;
+}
+
+export function buildHedSocdPackets(
+  pairs: Array<[number, number]>,
+  enable = true,
+  model = 0,
+): Uint8Array<ArrayBuffer>[] {
+  const wireModel = clampInt(model, 0, 3);
+  const packets: Uint8Array<ArrayBuffer>[] = [];
+  const pwr = hedBody(HED_CMD_PRCS_SOCD);
+  pwr[1] = 3;
+  pwr[4] = 1;
+  pwr[5] = enable && pairs.length > 0 ? 1 : 0;
+  packets.push(pwr);
+
+  if (!enable || pairs.length === 0) return packets;
+
+  const entries = pairs.slice(0, 20).map(([idxA, idxB]) => [
+    1,
+    wireModel,
+    (WIN60_MATRIX_TO_HID[idxA] ?? idxA) & 0xff,
+    (WIN60_MATRIX_TO_HID[idxB] ?? idxB) & 0xff,
+  ]);
+  for (let page = 0; page < 2; page++) {
+    const chunk = entries.slice(page * 10, (page + 1) * 10);
+    if (page > 0 && chunk.length === 0) break;
+    const b = hedBody(HED_CMD_PRCS_SOCD);
+    b[1] = 1;
+    b[3] = page;
+    b[4] = chunk.length * 4;
+    let pos = 5;
+    for (const [e0, e1, e2, e3] of chunk) {
+      b[pos++] = e0;
+      b[pos++] = e1;
+      b[pos++] = e2;
+      b[pos++] = e3;
+    }
+    packets.push(b);
+  }
+  return packets;
+}
+
+export function buildHedPollingRatePacket(hz: number): Uint8Array<ArrayBuffer> {
+  const code = HED_POLL_CODES[hz] ?? HED_POLL_CODES[8000];
+  const b = hedBody(HED_CMD_TRIGGER);
+  b[5] = 9;
+  b[6] = 1;
+  b[7] = code & 0xff;
+  return b;
+}
