@@ -41,7 +41,7 @@ def _solid(color: list[int]) -> dict[str, list[int]]:
     return {str(slot): list(color) for slot in sorted(set(DEFAULT_KEYMAP.values()))}
 
 
-VALID_LAYOUTS = ("98", "75_82", "65", "60")
+VALID_LAYOUTS = ("98", "75_82", "75_80_knob", "75_80_tft", "65", "60")
 VALID_DEVICES = (
     "monka-3098",
     "x82-pro-he",
@@ -49,6 +49,11 @@ VALID_DEVICES = (
     "aula-win60-he-pro",
     "aula-win60-he-max",
     "aula-win60-he-se",
+    "aula-f75",
+    "aula-f75-pro",
+    "aula-f75-max",
+    "aula-s75",
+    "aula-s75-pro",
 )
 
 BUILTIN_MODEL_IDS = (
@@ -58,6 +63,11 @@ BUILTIN_MODEL_IDS = (
     "aula-win60-he-pro",
     "aula-win60-he-max",
     "aula-win60-he-se",
+    "aula-f75",
+    "aula-f75-pro",
+    "aula-f75-max",
+    "aula-s75",
+    "aula-s75-pro",
 )
 
 DEFAULT_MODELS: list[dict[str, Any]] = [
@@ -144,6 +154,76 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "builtin": True,
         "notes": "Layout 60% Hall Effect (61 phím) · Standard Edition · Aula HED HID · Rapid Trigger · SOCD · 8000Hz",
         "webDriverUrl": "https://hero.aulastar.com/",
+    },
+    {
+        "id": "aula-s75-pro",
+        "name": "Aula S75 Pro",
+        "brand": "Aula",
+        "layout": "75_80_tft",
+        "vid": "258A",
+        "pid": "010C",
+        "usagePage": "FF00",
+        "protocol": "aula_75_tft",
+        "hasTft": True,
+        "builtin": True,
+        "notes": "Layout 75% Gasket (80 phím) + Màn hình TFT 1.14\" + Núm xoay · Tri-Mode · SinoWealth HID",
+        "webDriverUrl": "https://www.aulastar.com/",
+    },
+    {
+        "id": "aula-s75",
+        "name": "Aula S75",
+        "brand": "Aula",
+        "layout": "75_80_knob",
+        "vid": "258A",
+        "pid": "010C",
+        "usagePage": "FF00",
+        "protocol": "aula_75_sinowealth",
+        "hasTft": False,
+        "builtin": True,
+        "notes": "Layout 75% Gasket (80 phím) + Núm xoay · Tri-Mode · SinoWealth HID",
+        "webDriverUrl": "https://www.aulastar.com/",
+    },
+    {
+        "id": "aula-f75",
+        "name": "Aula F75",
+        "brand": "Aula",
+        "layout": "75_80_knob",
+        "vid": "258A",
+        "pid": "010C",
+        "usagePage": "FF00",
+        "protocol": "aula_75_sinowealth",
+        "hasTft": False,
+        "builtin": True,
+        "notes": "Layout 75% Gasket (80 phím) + Núm xoay · Tri-Mode · SinoWealth HID (Report 0x06)",
+        "webDriverUrl": "https://www.aulastar.com/",
+    },
+    {
+        "id": "aula-f75-pro",
+        "name": "Aula F75 Pro",
+        "brand": "Aula",
+        "layout": "75_80_knob",
+        "vid": "258A",
+        "pid": "010C",
+        "usagePage": "FF00",
+        "protocol": "aula_75_sinowealth",
+        "hasTft": False,
+        "builtin": True,
+        "notes": "Layout 75% Gasket (80 phím) + Núm xoay · Keycap Side-Print PBT · SinoWealth HID",
+        "webDriverUrl": "https://www.aulastar.com/",
+    },
+    {
+        "id": "aula-f75-max",
+        "name": "Aula F75 Max",
+        "brand": "Aula",
+        "layout": "75_80_tft",
+        "vid": "258A",
+        "pid": "010C",
+        "usagePage": "FF00",
+        "protocol": "aula_75_tft",
+        "hasTft": True,
+        "builtin": True,
+        "notes": "Layout 75% Gasket (80 phím) + Màn hình TFT + Núm xoay · Tri-Mode · SinoWealth / SONiX HID",
+        "webDriverUrl": "https://www.aulastar.com/",
     },
 ]
 

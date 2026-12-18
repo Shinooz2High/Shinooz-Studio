@@ -862,3 +862,176 @@ export function buildHedPollingRatePacket(hz: number): Uint8Array<ArrayBuffer> {
   b[7] = code & 0xff;
   return b;
 }
+
+// ===========================================================================
+// 4. Aula S75 Series & Aula F75 Series Protocol (SinoWealth 0x258A:0x010C)
+// ===========================================================================
+
+export const AULA_75_SINO_VID = 0x258a;
+export const AULA_75_SINO_PID = 0x010c;
+export const AULA_75_SINO_REPORT_ID = 0x06;
+export const AULA_75_SINO_BODY_LEN = 519; // 7B header + 512B payload (Report ID 0x06 passed separately to WebHID)
+export const AULA_75_SINO_PAYLOAD_LEN = 512;
+
+export const AULA_75_DONGLE_VID = 0x3554;
+export const AULA_75_DONGLE_PIDS = [0xfa09, 0xfa07] as const;
+export const AULA_75_SONIX_VID = 0x0c45;
+export const AULA_75_SONIX_PID = 0x800a;
+
+const SINO_CMD_STREAM_RGB = 0x03;
+const SINO_CMD_WRITE = 0x04;
+const SINO_CMD_RTC_SYNC = 0x05;
+const SINO_CMD_TFT_START = 0x08;
+const SINO_CMD_TFT_DATA = 0x09;
+const SINO_CMD_TFT_COMMIT = 0x0a;
+const SINO_CMD_READ = 0x84;
+
+const SINO_ADDR_LIGHTING = 0x0000;
+const SINO_ADDR_CUSTOM_RGB = 0x0200;
+const AULA_75_MATRIX_SLOTS = 126;
+const AULA_75_RGB_TABLE_BYTES = AULA_75_MATRIX_SLOTS * 3;
+
+function buildSinoBody(
+  cmd: number,
+  addr = 0,
+  pktCount = 1,
+  pktIndex = 0,
+  payload?: Uint8Array,
+): Uint8Array<ArrayBuffer> {
+  const buf = new Uint8Array(AULA_75_SINO_BODY_LEN);
+  const len = payload ? Math.min(payload.length, AULA_75_SINO_PAYLOAD_LEN) : 0;
+  buf[0] = cmd & 0xff;
+  buf[1] = addr & 0xff;
+  buf[2] = (addr >> 8) & 0xff;
+  buf[3] = pktCount & 0xff;
+  buf[4] = pktIndex & 0xff;
+  buf[5] = len & 0xff;
+  buf[6] = (len >> 8) & 0xff;
+  if (payload && len > 0) {
+    buf.set(payload.subarray(0, len), 7);
+  }
+  return buf;
+}
+
+function packAula75RgbTable(colors: Record<string, RgbColor>): Uint8Array {
+  const table = new Uint8Array(AULA_75_RGB_TABLE_BYTES);
+  for (const [k, rgb] of Object.entries(colors || {})) {
+    const idx = Number(k);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= AULA_75_MATRIX_SLOTS || !rgb || rgb.length < 3) {
+      continue;
+    }
+    const off = idx * 3;
+    table[off] = clampByte(rgb[0]);
+    table[off + 1] = clampByte(rgb[1]);
+    table[off + 2] = clampByte(rgb[2]);
+  }
+  return table;
+}
+
+export function buildAula75LightBody(
+  mode = 0,
+  color: RgbColor = [0, 225, 255],
+  brightness = 4,
+  speed = 3,
+  direction = 0,
+  rainbow = false,
+): Uint8Array<ArrayBuffer> {
+  const block = new Uint8Array(128);
+  block[0] = clampInt(mode, 0, 25);
+  block[1] = clampInt(brightness, 0, 4);
+  block[2] = clampInt(speed, 0, 4);
+  block[3] = clampInt(direction, 0, 3);
+  block[4] = rainbow ? 1 : 0;
+  block[5] = clampByte(color[0] ?? 0);
+  block[6] = clampByte(color[1] ?? 0);
+  block[7] = clampByte(color[2] ?? 0);
+  let sum = 0;
+  for (let i = 0; i < 15; i++) sum += block[i];
+  block[15] = (0x55 - (sum & 0xff)) & 0xff;
+  return buildSinoBody(SINO_CMD_WRITE, SINO_ADDR_LIGHTING, 1, 0, block);
+}
+
+export function buildAula75CustomRgbBodies(
+  colors: Record<string, RgbColor>,
+  brightness = 4,
+  switchToCustom = true,
+): Uint8Array<ArrayBuffer>[] {
+  const table = packAula75RgbTable(colors);
+  const out: Uint8Array<ArrayBuffer>[] = [
+    buildSinoBody(SINO_CMD_WRITE, SINO_ADDR_CUSTOM_RGB, 1, 0, table),
+  ];
+  if (switchToCustom) {
+    out.push(buildAula75LightBody(18, [255, 255, 255], brightness, 3, 0, false));
+  }
+  return out;
+}
+
+export function buildAula75StreamBody(colors: Record<string, RgbColor>): Uint8Array<ArrayBuffer> {
+  return buildSinoBody(SINO_CMD_STREAM_RGB, SINO_ADDR_CUSTOM_RGB, 1, 0, packAula75RgbTable(colors));
+}
+
+export function buildAula75ReadCustomRgbBody(): Uint8Array<ArrayBuffer> {
+  return buildSinoBody(SINO_CMD_READ, SINO_ADDR_CUSTOM_RGB, 1, 0);
+}
+
+export function parseAula75CustomRgbResponse(raw: Uint8Array): Record<string, RgbColor> {
+  if (!raw || raw.length < 10) return {};
+  const offset = raw[0] === AULA_75_SINO_REPORT_ID ? 8 : 7;
+  const out: Record<string, RgbColor> = {};
+  for (let idx = 0; idx < AULA_75_MATRIX_SLOTS; idx++) {
+    const pos = offset + idx * 3;
+    if (pos + 2 < raw.length) {
+      const r = raw[pos];
+      const g = raw[pos + 1];
+      const b = raw[pos + 2];
+      if (r || g || b) out[String(idx)] = [r, g, b];
+    }
+  }
+  return out;
+}
+
+export function buildAula75RtcBody(dt: Date): Uint8Array<ArrayBuffer> {
+  const payload = new Uint8Array(8);
+  const year = dt.getFullYear();
+  payload[0] = year & 0xff;
+  payload[1] = (year >> 8) & 0xff;
+  payload[2] = dt.getMonth() + 1;
+  payload[3] = dt.getDate();
+  payload[4] = dt.getHours();
+  payload[5] = dt.getMinutes();
+  payload[6] = dt.getSeconds();
+  const jsDay = dt.getDay();
+  payload[7] = jsDay === 0 ? 7 : jsDay;
+  return buildSinoBody(SINO_CMD_RTC_SYNC, 0, 1, 0, payload);
+}
+
+export function buildAula75TftBodies(
+  tftBuffer: Uint8Array,
+  frameCount = 1,
+  slotId = 1,
+): Uint8Array<ArrayBuffer>[] {
+  const chunkSize = AULA_75_SINO_PAYLOAD_LEN;
+  const totalChunks = Math.max(1, Math.ceil(tftBuffer.length / chunkSize));
+  const packets: Uint8Array<ArrayBuffer>[] = [];
+
+  const startPayload = new Uint8Array(8);
+  startPayload[0] = slotId & 0xff;
+  startPayload[1] = frameCount & 0xff;
+  startPayload[2] = totalChunks & 0xff;
+  startPayload[3] = (totalChunks >> 8) & 0xff;
+  startPayload[4] = tftBuffer.length & 0xff;
+  startPayload[5] = (tftBuffer.length >> 8) & 0xff;
+  startPayload[6] = (tftBuffer.length >> 16) & 0xff;
+  startPayload[7] = (tftBuffer.length >> 24) & 0xff;
+  packets.push(buildSinoBody(SINO_CMD_TFT_START, slotId, Math.min(255, totalChunks), 0, startPayload));
+
+  for (let idx = 0; idx < totalChunks; idx++) {
+    const chunk = tftBuffer.subarray(idx * chunkSize, (idx + 1) * chunkSize);
+    packets.push(
+      buildSinoBody(SINO_CMD_TFT_DATA, idx & 0xffff, Math.min(255, totalChunks), idx & 0xff, chunk),
+    );
+  }
+
+  packets.push(buildSinoBody(SINO_CMD_TFT_COMMIT, slotId, 1, 0, new Uint8Array([1])));
+  return packets;
+}

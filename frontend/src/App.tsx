@@ -91,8 +91,20 @@ const AULA_WIN60_MODEL_IDS = new Set([
   'aula-win60-he-se',
 ]);
 
+const AULA_75_MODEL_IDS = new Set([
+  'aula-f75',
+  'aula-f75-pro',
+  'aula-f75-max',
+  'aula-s75',
+  'aula-s75-pro',
+]);
+
 function isAulaWin60Model(model: KeyboardModelProfile): boolean {
   return AULA_WIN60_MODEL_IDS.has(model.id) || model.protocol.startsWith('aula_win60');
+}
+
+function isAula75Model(model: KeyboardModelProfile): boolean {
+  return AULA_75_MODEL_IDS.has(model.id) || model.protocol.startsWith('aula_75');
 }
 
 function resolveBackendDeviceId(model: KeyboardModelProfile): DeviceId {
@@ -102,6 +114,11 @@ function resolveBackendDeviceId(model: KeyboardModelProfile): DeviceId {
   if (AULA_WIN60_MODEL_IDS.has(model.id)) {
     return model.id as DeviceId;
   }
+  if (AULA_75_MODEL_IDS.has(model.id)) {
+    return model.id as DeviceId;
+  }
+  if (model.protocol === 'aula_75_tft') return 'aula-s75-pro';
+  if (model.protocol.startsWith('aula_75')) return 'aula-f75';
   if (model.protocol === 'aula_win60_sayo') return 'aula-win60-he-pro';
   if (model.protocol === 'aula_win60_magnet') return 'aula-win60-he-max';
   if (model.protocol.startsWith('aula_win60')) return 'aula-win60-he';
@@ -158,15 +175,17 @@ export function App() {
   const isX82Active =
     activeModel.id === 'attack-shark-x82-pro-he' || activeModel.protocol === 'ry5088';
   const isAulaWin60Active = isAulaWin60Model(activeModel);
+  const isAula75Active = isAula75Model(activeModel);
   const isHallEffectActive = isX82Active || isAulaWin60Active;
+  const useDirectMatrixSlot = isHallEffectActive || isAula75Active;
   const heSpec = useMemo(() => hallEffectSpecForModel(activeModel), [activeModel]);
   const activeKeyMap = useMemo(
-    () => (isHallEffectActive ? {} : config.keyMap),
-    [isHallEffectActive, config.keyMap]
+    () => (useDirectMatrixSlot ? {} : config.keyMap),
+    [useDirectMatrixSlot, config.keyMap]
   );
   const resolveActiveSlot = useCallback(
-    (key: KeyDef) => (isHallEffectActive ? key.defaultSlot : resolveKeySlot(key, config.keyMap)),
-    [isHallEffectActive, config.keyMap]
+    (key: KeyDef) => (useDirectMatrixSlot ? key.defaultSlot : resolveKeySlot(key, config.keyMap)),
+    [useDirectMatrixSlot, config.keyMap]
   );
   const [syncingTime, setSyncingTime] = useState<boolean>(false);
 
@@ -1136,7 +1155,7 @@ export function App() {
           activeMacroKeyId={activeTab === 'macro' ? selectedMacroKeyId : null}
           macroBoundKeyIds={macroBoundKeyIds}
           heConfig={x82HallEffect}
-          useDirectMatrixSlot={isHallEffectActive}
+          useDirectMatrixSlot={useDirectMatrixSlot}
           tftPreviewDataUrl={tftStagePreview}
           liveOverlayImageUrl={liveOverlayUrl}
           showLiveOverlay={showLiveOverlay}

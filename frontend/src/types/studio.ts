@@ -48,7 +48,7 @@ export interface MacroEngineStatus {
   activeRuns: number;
 }
 
-export type KeyboardLayoutId = '98' | '75_82' | '65' | '60';
+export type KeyboardLayoutId = '98' | '75_82' | '75_80_knob' | '75_80_tft' | '65' | '60';
 
 export interface KeyboardModelProfile {
   id: string;
@@ -84,7 +84,12 @@ export type DeviceId =
   | 'aula-win60-he'
   | 'aula-win60-he-pro'
   | 'aula-win60-he-max'
-  | 'aula-win60-he-se';
+  | 'aula-win60-he-se'
+  | 'aula-f75'
+  | 'aula-f75-pro'
+  | 'aula-f75-max'
+  | 'aula-s75'
+  | 'aula-s75-pro';
 
 export interface DeviceEntry {
   id: DeviceId;

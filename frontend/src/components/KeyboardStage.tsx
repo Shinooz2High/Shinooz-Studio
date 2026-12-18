@@ -204,6 +204,28 @@ export const KeyboardStage: React.FC<KeyboardStageProps> = ({
             </button>
           )}
 
+          {/* Optional Rotary Media/RGB Knob (Aula F75 / S75 Series) */}
+          {layout.knobRect && (
+            <div
+              style={{
+                left: `${(layout.knobRect.x / layout.widthU) * 100}%`,
+                top: `${(layout.knobRect.y / layout.heightU) * 100}%`,
+                width: `${(layout.knobRect.width / layout.widthU) * 100}%`,
+                height: `${(layout.knobRect.height / layout.heightU) * 100}%`,
+              }}
+              className="pointer-events-none absolute z-10 flex items-center justify-center p-[3px]"
+              title={lang === 'vi' ? 'Núm xoay đa chức năng (Âm lượng / RGB)' : 'Multi-function Rotary Knob'}
+            >
+              <div className="flex aspect-square h-full max-h-full items-center justify-center rounded-full border border-zinc-600/80 bg-gradient-to-br from-zinc-700 via-zinc-800 to-zinc-950 shadow-[inset_0_1px_2px_rgba(255,255,255,0.2),0_2px_6px_rgba(0,0,0,0.6)]">
+                <div className="flex h-[68%] w-[68%] items-center justify-center rounded-full border border-zinc-500/40 bg-zinc-900/90">
+                  <span className="text-[7px] font-mono font-semibold uppercase tracking-tighter text-zinc-400">
+                    VOL
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Optional Status Indicator Strip (Num / Caps / Scr / Win) */}
           {layout.indicatorRect && (
             <div

@@ -20,6 +20,13 @@ import type {
   TftProgressResponse,
 } from '../types/studio';
 import {
+  AULA_75_DONGLE_PIDS,
+  AULA_75_DONGLE_VID,
+  AULA_75_SINO_PID,
+  AULA_75_SINO_REPORT_ID,
+  AULA_75_SINO_VID,
+  AULA_75_SONIX_PID,
+  AULA_75_SONIX_VID,
   AULA_HED_PID,
   AULA_HED_REPORT_ID,
   AULA_HED_USAGE_PAGE,
@@ -47,6 +54,12 @@ import {
   RY5088_VID,
   RY_SCREEN_COLOR_MODE,
   TFT_BLOCK_SIZE,
+  buildAula75CustomRgbBodies,
+  buildAula75LightBody,
+  buildAula75ReadCustomRgbBody,
+  buildAula75RtcBody,
+  buildAula75StreamBody,
+  buildAula75TftBodies,
   buildBuiltinModePackets,
   buildCustomRgbPackets,
   buildGameModePackets,
@@ -71,6 +84,7 @@ import {
   encodeRyPacket,
   encodeTftBufferFromRgba,
   invertCalibration,
+  parseAula75CustomRgbResponse,
   parseReadbackBuffer,
   travelScaleFromVersion,
 } from './protocols';
@@ -82,8 +96,26 @@ const AULA_DEVICE_IDS: readonly DeviceId[] = [
   'aula-win60-he-se',
 ];
 
+const AULA_75_DEVICE_IDS: readonly DeviceId[] = [
+  'aula-f75',
+  'aula-f75-pro',
+  'aula-f75-max',
+  'aula-s75',
+  'aula-s75-pro',
+];
+
+const AULA_75_TFT_DEVICE_IDS: readonly DeviceId[] = ['aula-f75-max', 'aula-s75-pro'];
+
 function isAulaDevice(id: DeviceId): boolean {
   return AULA_DEVICE_IDS.includes(id);
+}
+
+function isAula75Device(id: DeviceId): boolean {
+  return AULA_75_DEVICE_IDS.includes(id);
+}
+
+function isAula75TftDevice(id: DeviceId): boolean {
+  return AULA_75_TFT_DEVICE_IDS.includes(id);
 }
 
 const ALL_KEYBOARD_FILTERS: Array<{
@@ -92,6 +124,11 @@ const ALL_KEYBOARD_FILTERS: Array<{
   usagePage?: number;
   usage?: number;
 }> = [
+  // Aula S75 / F75 Series (SinoWealth Wired, 2.4G Dongle, SONiX alt)
+  { vendorId: AULA_75_SINO_VID, productId: AULA_75_SINO_PID },
+  { vendorId: AULA_75_DONGLE_VID, productId: AULA_75_DONGLE_PIDS[0] },
+  { vendorId: AULA_75_DONGLE_VID, productId: AULA_75_DONGLE_PIDS[1] },
+  { vendorId: AULA_75_SONIX_VID, productId: AULA_75_SONIX_PID },
   // Aula WIN 60 HE / SE (HED)
   { vendorId: AULA_HED_VID, productId: AULA_HED_PID, usagePage: AULA_HED_USAGE_PAGE },
   // Aula WIN 60 HE Pro (Sayo)
@@ -242,6 +279,7 @@ class WebHidStudioBackend {
   private monkaMi02: WebHidDevice | null = null;
   private x82Dev: WebHidDevice | null = null;
   private aulaDev: WebHidDevice | null = null;
+  private aula75Dev: WebHidDevice | null = null;
   private x82TravelScale = 200;
   private lastTimeSync: string | null = null;
   private lastError: string | null = null;
@@ -286,10 +324,18 @@ class WebHidStudioBackend {
       const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw) as Partial<AppConfig>;
+      let mergedModels = fallback.models || [];
+      if (parsed.models?.length) {
+        const seen = new Set(parsed.models.map((m) => m.id));
+        mergedModels = [
+          ...parsed.models,
+          ...(fallback.models || []).filter((dm) => !seen.has(dm.id)),
+        ];
+      }
       return {
         ...fallback,
         ...parsed,
-        models: parsed.models?.length ? parsed.models : fallback.models,
+        models: mergedModels,
         keyMap: { ...fallback.keyMap, ...(parsed.keyMap || {}) },
         calibration: parsed.calibration || fallback.calibration,
         savedPresets: parsed.savedPresets || fallback.savedPresets,
@@ -363,6 +409,18 @@ class WebHidStudioBackend {
         else if (dev.vendorId === AULA_MAGNET_VID) matchedDevice = 'aula-win60-he-max';
         else if (dev.vendorId === AULA_SE_ALT_VID) matchedDevice = 'aula-win60-he-se';
         else matchedDevice = isAulaDevice(this.activeDevice) ? this.activeDevice : 'aula-win60-he';
+      } else if (
+        (dev.vendorId === AULA_75_SINO_VID && dev.productId === AULA_75_SINO_PID) ||
+        (dev.vendorId === AULA_75_DONGLE_VID &&
+          (AULA_75_DONGLE_PIDS as readonly number[]).includes(dev.productId)) ||
+        (dev.vendorId === AULA_75_SONIX_VID && dev.productId === AULA_75_SONIX_PID)
+      ) {
+        const hasVendor = (dev.collections || []).some((c) => c.usagePage >= 0xff00);
+        if (hasVendor || !this.aula75Dev) {
+          if (!dev.opened) await dev.open();
+          this.aula75Dev = dev;
+          matchedDevice = isAula75Device(this.activeDevice) ? this.activeDevice : 'aula-s75-pro';
+        }
       }
     }
     return matchedDevice;
@@ -375,7 +433,23 @@ class WebHidStudioBackend {
     if (isAulaDevice(this.activeDevice)) {
       return Boolean(this.aulaDev?.opened);
     }
+    if (isAula75Device(this.activeDevice)) {
+      return Boolean(this.aula75Dev?.opened);
+    }
     return Boolean(this.monkaMi03?.opened);
+  }
+
+  private async sendAula75Feature(body: Uint8Array<ArrayBuffer>, delayMs = 10): Promise<void> {
+    const dev = this.aula75Dev;
+    if (!dev?.opened) {
+      throw new Error('Bàn phím Aula S75 / F75 chưa được kết nối WebHID. Hãy bấm "Kết nối".');
+    }
+    try {
+      await dev.sendFeatureReport(AULA_75_SINO_REPORT_ID, body);
+    } catch {
+      await dev.sendReport(AULA_75_SINO_REPORT_ID, body);
+    }
+    if (delayMs > 0) await sleep(delayMs);
   }
 
   private async sendAulaHedReport(body63: Uint8Array<ArrayBuffer>, delayMs = 8): Promise<void> {
@@ -388,6 +462,25 @@ class WebHidStudioBackend {
   }
 
   private buildStatus(): StatusResponse {
+    if (isAula75Device(this.activeDevice)) {
+      const connected = Boolean(this.aula75Dev?.opened);
+      return {
+        connected,
+        activeDevice: this.activeDevice,
+        device: connected && this.aula75Dev
+          ? {
+              vid: `0x${this.aula75Dev.vendorId.toString(16).toUpperCase().padStart(4, '0')}`,
+              pid: `0x${this.aula75Dev.productId.toString(16).toUpperCase().padStart(4, '0')}`,
+              manufacturer: 'Aula (WebHID)',
+              product: this.aula75Dev.productName || 'Aula S75 / F75 Series',
+            }
+          : null,
+        streaming: { active: this.streamingActive, mode: this.streamMode, fps: this.streamFps },
+        lastTimeSync: this.lastTimeSync,
+        appVersion: APP_VERSION,
+        error: this.lastError,
+      };
+    }
     if (isAulaDevice(this.activeDevice)) {
       const connected = Boolean(this.aulaDev?.opened);
       return {
@@ -563,7 +656,7 @@ class WebHidStudioBackend {
     }
 
     this.lastError = null;
-    if (this.activeDevice === 'monka-3098' && this.config.autoSyncTimeOnConnect) {
+    if ((this.activeDevice === 'monka-3098' || isAula75TftDevice(this.activeDevice)) && this.config.autoSyncTimeOnConnect) {
       try {
         await this.syncRtc({});
       } catch {
@@ -625,14 +718,26 @@ class WebHidStudioBackend {
 
   async syncRtc(payload: { customIso?: string; slotId?: number } = {}): Promise<{ ok: boolean; lastTimeSync: string }> {
     const dt = payload.customIso ? new Date(payload.customIso) : new Date();
-    const packets = buildRtcPackets(dt, payload.slotId ?? 1);
-    await this.enqueue(() => this.sendMonkaSequence(packets, 35, true));
+    if (isAula75Device(this.activeDevice)) {
+      const body = buildAula75RtcBody(dt);
+      await this.enqueue(() => this.sendAula75Feature(body, 15));
+    } else {
+      const packets = buildRtcPackets(dt, payload.slotId ?? 1);
+      await this.enqueue(() => this.sendMonkaSequence(packets, 35, true));
+    }
     this.lastTimeSync = formatNow();
     return { ok: true, lastTimeSync: this.lastTimeSync };
   }
 
   async saveCustomFlash(colors: Record<string, RgbColor>, brightness: number): Promise<{ ok: boolean }> {
     await this.stopStream();
+    if (isAula75Device(this.activeDevice)) {
+      const bodies = buildAula75CustomRgbBodies(colors, Math.min(4, Math.max(0, brightness)), true);
+      await this.enqueue(async () => {
+        for (const b of bodies) await this.sendAula75Feature(b, 12);
+      });
+      return { ok: true };
+    }
     if (isAulaDevice(this.activeDevice)) {
       const packets = buildHedCustomRgbPackets(colors, 0, Math.min(4, Math.max(0, brightness)), true);
       await this.enqueue(async () => {
@@ -661,6 +766,18 @@ class WebHidStudioBackend {
     direction: number;
   }): Promise<{ ok: boolean }> {
     await this.stopStream();
+    if (isAula75Device(this.activeDevice)) {
+      const body = buildAula75LightBody(
+        payload.mode,
+        payload.color,
+        Math.min(4, payload.brightness),
+        Math.min(4, payload.speed),
+        payload.direction,
+        payload.rainbow,
+      );
+      await this.enqueue(() => this.sendAula75Feature(body, 12));
+      return { ok: true };
+    }
     if (isAulaDevice(this.activeDevice)) {
       const pkt = buildHedLightPacket(
         payload.mode,
@@ -700,6 +817,20 @@ class WebHidStudioBackend {
 
   async readbackLeds(): Promise<{ colors: Record<string, RgbColor> }> {
     await this.stopStream();
+    if (isAula75Device(this.activeDevice)) {
+      const colors = await this.enqueue(async () => {
+        const dev = this.aula75Dev;
+        if (!dev?.opened) throw new Error('Bàn phím Aula S75 / F75 chưa được kết nối WebHID.');
+        await this.sendAula75Feature(buildAula75ReadCustomRgbBody(), 15);
+        try {
+          const view = await dev.receiveFeatureReport(AULA_75_SINO_REPORT_ID);
+          return parseAula75CustomRgbResponse(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+        } catch {
+          return {} as Record<string, RgbColor>;
+        }
+      });
+      return { colors };
+    }
     if (this.activeDevice === 'x82-pro-he') {
       const colors: Record<string, RgbColor> = {};
       await this.enqueue(async () => {
@@ -744,6 +875,10 @@ class WebHidStudioBackend {
     const colors: Record<string, RgbColor> = {};
     if (payload.slot !== null) {
       colors[String(payload.slot)] = payload.color;
+    }
+    if (isAula75Device(this.activeDevice)) {
+      await this.enqueue(() => this.sendAula75Feature(buildAula75StreamBody(colors), 8));
+      return { ok: true };
     }
     const packets = buildStreamPackets(
       colors,
@@ -796,7 +931,10 @@ class WebHidStudioBackend {
         const delayMs = Math.max(20, payload.delaysMs[frameIdx % payload.delaysMs.length] ?? 60);
         const t0 = performance.now();
         try {
-          if (isAulaDevice(this.activeDevice)) {
+          if (isAula75Device(this.activeDevice)) {
+            const body = buildAula75StreamBody(frame);
+            await this.enqueue(() => this.sendAula75Feature(body, 4));
+          } else if (isAulaDevice(this.activeDevice)) {
             const pkts = buildHedCustomRgbPackets(frame, 0, 4, frameIdx === 0);
             await this.enqueue(async () => {
               for (const p of pkts) await this.sendAulaHedReport(p, 2);
@@ -860,6 +998,62 @@ class WebHidStudioBackend {
     byteOrder?: 'LE' | 'BE';
     invertRB?: boolean;
   }): Promise<{ ok: boolean }> {
+    if (isAula75Device(this.activeDevice)) {
+      if (!this.aula75Dev?.opened) {
+        throw new Error('Bàn phím Aula S75 Pro / F75 Max chưa được kết nối WebHID.');
+      }
+      await this.stopStream();
+      const framesRgba = payload.framesRgbaBase64.map(base64ToUint8Array);
+      const { buffer } = encodeTftBufferFromRgba(
+        framesRgba,
+        payload.delaysMs,
+        payload.byteOrder ?? 'LE',
+        Boolean(payload.invertRB),
+      );
+      const bodies = buildAula75TftBodies(buffer, framesRgba.length, payload.slotId);
+      const total = bodies.length;
+      this.tftProgress = {
+        uploading: true,
+        progress: 0,
+        totalBlocks: total,
+        currentBlock: 0,
+        error: null,
+        done: false,
+      };
+      void this.enqueue(async () => {
+        try {
+          for (let i = 0; i < total; i++) {
+            await this.sendAula75Feature(bodies[i], 6);
+            this.tftProgress = {
+              uploading: true,
+              progress: Math.round(((i + 1) / total) * 100),
+              totalBlocks: total,
+              currentBlock: i + 1,
+              error: null,
+              done: false,
+            };
+          }
+          this.tftProgress = {
+            uploading: false,
+            progress: 100,
+            totalBlocks: total,
+            currentBlock: total,
+            error: null,
+            done: true,
+          };
+        } catch (err) {
+          this.tftProgress = {
+            uploading: false,
+            progress: this.tftProgress.progress,
+            totalBlocks: total,
+            currentBlock: this.tftProgress.currentBlock,
+            error: err instanceof Error ? err.message : String(err),
+            done: false,
+          };
+        }
+      });
+      return { ok: true };
+    }
     if (!this.monkaMi03?.opened) {
       throw new Error('Bàn phím Monka 3098 Pro v2 chưa được kết nối WebHID.');
     }
@@ -1046,6 +1240,51 @@ class WebHidStudioBackend {
         connected: Boolean(this.aulaDev?.opened),
         hallEffect: true,
         hasTft: false,
+      },
+      {
+        id: 'aula-s75-pro',
+        name: 'Aula S75 Pro',
+        layout: '75_80_tft',
+        detected: Boolean(this.aula75Dev),
+        connected: Boolean(this.aula75Dev?.opened),
+        hallEffect: false,
+        hasTft: true,
+      },
+      {
+        id: 'aula-s75',
+        name: 'Aula S75',
+        layout: '75_80_knob',
+        detected: Boolean(this.aula75Dev),
+        connected: Boolean(this.aula75Dev?.opened),
+        hallEffect: false,
+        hasTft: false,
+      },
+      {
+        id: 'aula-f75',
+        name: 'Aula F75',
+        layout: '75_80_knob',
+        detected: Boolean(this.aula75Dev),
+        connected: Boolean(this.aula75Dev?.opened),
+        hallEffect: false,
+        hasTft: false,
+      },
+      {
+        id: 'aula-f75-pro',
+        name: 'Aula F75 Pro',
+        layout: '75_80_knob',
+        detected: Boolean(this.aula75Dev),
+        connected: Boolean(this.aula75Dev?.opened),
+        hallEffect: false,
+        hasTft: false,
+      },
+      {
+        id: 'aula-f75-max',
+        name: 'Aula F75 Max',
+        layout: '75_80_tft',
+        detected: Boolean(this.aula75Dev),
+        connected: Boolean(this.aula75Dev?.opened),
+        hallEffect: false,
+        hasTft: true,
       },
     ];
     return { activeDevice: this.activeDevice, devices };

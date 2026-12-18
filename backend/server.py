@@ -21,6 +21,18 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from backend import APP_VERSION
+from backend.aula_75_protocol import (
+    AULA_75_DEVICE_IDS,
+    AULA_75_TFT_DEVICE_IDS,
+    AULA_75_VALID_SLOTS,
+    AULA_75_VARIANTS,
+    build_aula75_custom_rgb_packets,
+    build_aula75_dongle_light_packet,
+    build_aula75_light_packet,
+    build_aula75_rtc_packet,
+    build_aula75_stream_packet,
+)
+from backend.aula_75_transport import Aula75HidTransport, enumerate_aula_75_devices
 from backend.aula_win60_protocol import (
     AULA_WIN60_DEVICE_IDS,
     AULA_WIN60_VARIANTS,
@@ -394,15 +406,19 @@ class StudioState:
         x82_enumerator: Callable[[], list[dict[str, Any]]] | None = None,
         aula_transport: Any | None = None,
         aula_enumerator: Callable[[], list[dict[str, Any]]] | None = None,
+        aula75_transport: Any | None = None,
+        aula75_enumerator: Callable[[], list[dict[str, Any]]] | None = None,
         initial_device: str | None = None,
     ) -> None:
         self.monka_transport = transport if transport is not None else MonkaHidTransport()
         self.x82_transport = x82_transport if x82_transport is not None else Ry5088HidTransport()
         self.aula_transport = aula_transport if aula_transport is not None else AulaWin60HidTransport()
+        self.aula75_transport = aula75_transport if aula75_transport is not None else Aula75HidTransport()
         self.config = config_store if config_store is not None else ConfigStore()
         self.enumerator = enumerator or enumerate_monka_devices
         self.x82_enumerator = x82_enumerator or enumerate_x82_devices
         self.aula_enumerator = aula_enumerator or enumerate_aula_win60_devices
+        self.aula75_enumerator = aula75_enumerator or enumerate_aula_75_devices
         self.static_dir = static_dir or resolve_static_dir()
         self.allow_auto_sync = allow_auto_sync
         self.legacy_gif = legacy_gif
@@ -435,8 +451,18 @@ class StudioState:
         target = device_id if device_id is not None else self.active_device
         return target in AULA_WIN60_DEVICE_IDS
 
+    def is_aula_75(self, device_id: str | None = None) -> bool:
+        target = device_id if device_id is not None else self.active_device
+        return target in AULA_75_DEVICE_IDS
+
+    def is_aula_75_tft(self, device_id: str | None = None) -> bool:
+        target = device_id if device_id is not None else self.active_device
+        return target in AULA_75_TFT_DEVICE_IDS
+
     @property
     def transport(self) -> Any:
+        if self.is_aula_75():
+            return self.aula75_transport
         if self.is_aula_win60():
             return self.aula_transport
         if self.active_device == "x82-pro-he":
@@ -471,6 +497,7 @@ class StudioState:
         monka_present = False
         x82_present = False
         aula_ifaces: list[dict[str, Any]] = []
+        aula75_ifaces: list[dict[str, Any]] = []
         try:
             monka_present = bool(self.enumerator())
         except Exception:  # noqa: BLE001
@@ -483,9 +510,15 @@ class StudioState:
             aula_ifaces = list(self.aula_enumerator() or [])
         except Exception:  # noqa: BLE001
             pass
+        try:
+            aula75_ifaces = list(self.aula75_enumerator() or [])
+        except Exception:  # noqa: BLE001
+            pass
 
         aula_protos = {str(d.get("protocol") or "") for d in aula_ifaces}
         aula_connected = bool(self.aula_transport.connected)
+        aula75_present = bool(aula75_ifaces)
+        aula75_connected = bool(self.aula75_transport.connected)
 
         devices: list[dict[str, Any]] = [
             {
@@ -524,12 +557,27 @@ class StudioState:
                     "hasTft": False,
                 }
             )
+        for dev_id in AULA_75_DEVICE_IDS:
+            meta = AULA_75_VARIANTS[dev_id]
+            devices.append(
+                {
+                    "id": dev_id,
+                    "name": str(meta["name"]),
+                    "layout": str(meta["layout"]),
+                    "detected": aula75_present or (aula75_connected and self.active_device == dev_id),
+                    "connected": aula75_connected and self.active_device == dev_id,
+                    "hallEffect": False,
+                    "hasTft": bool(meta.get("hasTft", False)),
+                }
+            )
         return {
             "activeDevice": self.active_device,
             "devices": devices,
         }
 
     def _connect_active_transport(self) -> Any:
+        if self.is_aula_75():
+            return self.aula75_transport.connect(variant_id=self.active_device)
         if self.is_aula_win60():
             return self.aula_transport.connect(variant_id=self.active_device)
         return self.transport.connect()
@@ -558,13 +606,14 @@ class StudioState:
         except Exception as exc:  # noqa: BLE001
             self.last_error = str(exc)
             raise
+        has_rtc = self.active_device == "monka-3098" or self.is_aula_75_tft()
         if auto_sync is None:
             auto_sync = (
-                self.active_device == "monka-3098"
+                has_rtc
                 and self.allow_auto_sync
                 and bool(self.config.get().get("autoSyncTimeOnConnect"))
             )
-        if auto_sync and self.active_device == "monka-3098":
+        if auto_sync and has_rtc:
             try:
                 self.sync_rtc()
             except Exception as exc:  # noqa: BLE001
@@ -597,7 +646,14 @@ class StudioState:
         self.stop_stream()
         self.ensure_connected()
         dt = dt or datetime.now()
-        self.transport.send_feature_sequence(build_rtc_packets(dt, slot_id))
+        if self.is_aula_75():
+            proto = str(getattr(self.aula75_transport, "protocol_kind", "sinowealth"))
+            if proto == "sonix":
+                self.aula75_transport.send_feature_sequence(build_rtc_packets(dt, slot_id))
+            else:
+                self.aula75_transport.send_feature(build_aula75_rtc_packet(dt), delay_ms=15.0)
+        else:
+            self.transport.send_feature_sequence(build_rtc_packets(dt, slot_id))
         self.last_time_sync = dt.strftime("%Y-%m-%d %H:%M:%S")
         return self.last_time_sync
 
@@ -736,6 +792,15 @@ class StudioState:
                     for layer_idx in range(len(unique_frames))
                 ]
                 delays = unique_delays
+        elif self.is_aula_75():
+            proto = str(getattr(self.aula75_transport, "protocol_kind", "sinowealth"))
+            if proto == "dongle":
+                packets = [
+                    [build_aula75_dongle_light_packet(mode=0, color=next(iter(f.values()), (0, 225, 255)), brightness=4)]
+                    for f in frames
+                ]
+            else:
+                packets = [[build_aula75_stream_packet(f)] for f in frames]
         elif self.is_aula_win60():
             proto = str(getattr(self.aula_transport, "protocol_kind", "hed"))
             if proto == "magnet":
@@ -850,6 +915,10 @@ class StudioState:
             pass
         try:
             self.aula_transport.disconnect()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.aula75_transport.disconnect()
         except Exception:  # noqa: BLE001
             pass
 
@@ -1036,6 +1105,19 @@ def r_save_custom_flash(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.stop_stream()
     st.ensure_connected()
     colors = _clean_color_map(body.get("colors"))
+    if st.is_aula_75():
+        bright = min(4, max(0, _int(body, "brightness", 4)))
+        proto = str(getattr(st.aula75_transport, "protocol_kind", "sinowealth"))
+        if proto == "dongle":
+            first_rgb = next(iter(colors.values()), (0, 225, 255))
+            st.aula75_transport.send_feature(
+                build_aula75_dongle_light_packet(mode=0, color=first_rgb, brightness=bright),
+                delay_ms=12.0,
+            )
+        else:
+            pkts = build_aula75_custom_rgb_packets(colors, brightness=bright, switch_to_custom=True)
+            st.aula75_transport.send_feature_sequence(pkts, delay_ms=12.0)
+        return {"ok": True}
     if st.is_aula_win60():
         bright = min(4, max(0, _int(body, "brightness", 4)))
         proto = str(getattr(st.aula_transport, "protocol_kind", "hed"))
@@ -1085,6 +1167,24 @@ def r_builtin_mode(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.ensure_tft_idle()
     st.stop_stream()
     st.ensure_connected()
+    if st.is_aula_75():
+        proto = str(getattr(st.aula75_transport, "protocol_kind", "sinowealth"))
+        mode = _int(body, "mode", 0)
+        color = _clean_rgb(body.get("color", [0, 225, 255]))
+        bright = min(4, max(0, _int(body, "brightness", 4)))
+        speed = min(4, max(0, _int(body, "speed", 3)))
+        direction = _int(body, "direction", 0)
+        rainbow = bool(body.get("rainbow", False))
+        if proto == "dongle":
+            pkt = build_aula75_dongle_light_packet(
+                mode=mode, color=color, brightness=bright, speed=speed, direction=direction, rainbow=rainbow
+            )
+        else:
+            pkt = build_aula75_light_packet(
+                mode=mode, color=color, brightness=bright, speed=speed, direction=direction, rainbow=rainbow
+            )
+        st.aula75_transport.send_feature(pkt, delay_ms=12.0)
+        return {"ok": True}
     if st.is_aula_win60():
         proto = str(getattr(st.aula_transport, "protocol_kind", "hed"))
         mode = _int(body, "mode", 1)
@@ -1149,6 +1249,9 @@ def r_readback(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.ensure_tft_idle()
     st.stop_stream()
     st.ensure_connected()
+    if st.is_aula_75():
+        colors = st.aula75_transport.readback_custom_rgb()
+        return {"colors": colors, "raw": colors}
     if st.is_aula_win60():
         colors = st.aula_transport.readback_custom_rgb(slot=0)
         return {"colors": colors, "raw": colors}
@@ -1170,6 +1273,23 @@ def r_test_slot(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     slot_raw = body.get("slot")
     color = _clean_rgb(body.get("color", [255, 255, 255]))
     black = (0, 0, 0)
+    if st.is_aula_75():
+        if slot_raw is None:
+            colors = {str(s): black for s in AULA_75_VALID_SLOTS}
+        else:
+            try:
+                slot = int(slot_raw)
+            except (TypeError, ValueError) as exc:
+                raise ApiError(400, "Slot không hợp lệ.") from exc
+            if slot == -1:
+                colors = {str(s): color for s in AULA_75_VALID_SLOTS}
+            elif 0 <= slot < 126:
+                colors = {str(s): black for s in AULA_75_VALID_SLOTS}
+                colors[str(slot)] = color
+            else:
+                raise ApiError(400, "Slot phải trong khoảng 0..125 hoặc -1.")
+        st.aula75_transport.send_feature(build_aula75_stream_packet(colors), delay_ms=8.0)
+        return {"ok": True}
     if st.is_aula_win60():
         if slot_raw is None:
             colors = {str(s): black for s in WIN60_MATRIX_TO_HID}
