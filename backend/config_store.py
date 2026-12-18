@@ -269,7 +269,7 @@ def default_config_dir() -> Path:
         return Path(override)
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / APP_DIR_NAME
-    if os.name == "nt":
+    if sys.platform == "win32":
         base = os.environ.get("APPDATA") or str(Path.home())
         return Path(base) / APP_DIR_NAME
     base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
@@ -443,7 +443,7 @@ def _startup_args() -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable, "--minimized"]
     main_py = Path(__file__).resolve().parent.parent / "main.py"
-    if os.name == "nt":
+    if sys.platform == "win32":
         pyw = Path(sys.executable).with_name("pythonw.exe")
         exe = pyw if pyw.exists() else Path(sys.executable)
         return [str(exe), str(main_py), "--minimized"]
@@ -478,10 +478,39 @@ def _set_macos_launch_agent(enabled: bool) -> bool:
         return False
 
 
+def _set_linux_autostart(enabled: bool) -> bool:
+    xdg_cfg = os.environ.get("XDG_CONFIG_HOME")
+    autostart_dir = (Path(xdg_cfg) if xdg_cfg else Path.home() / ".config") / "autostart"
+    desktop_path = autostart_dir / "shinooz-studio.desktop"
+    try:
+        if enabled:
+            autostart_dir.mkdir(parents=True, exist_ok=True)
+            exec_cmd = _startup_command()
+            content = (
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Version=1.0\n"
+                "Name=Shinooz Studio\n"
+                "Comment=Keyboard Studio for Monka, Attack Shark & Aula\n"
+                f"Exec={exec_cmd}\n"
+                "Terminal=false\n"
+                "X-GNOME-Autostart-enabled=true\n"
+            )
+            desktop_path.write_text(content, encoding="utf-8")
+        else:
+            if desktop_path.exists():
+                desktop_path.unlink()
+        return True
+    except OSError:
+        return False
+
+
 def set_start_with_windows(enabled: bool) -> bool:
-    """Enable/disable auto-start on login (Windows HKCU Run or macOS LaunchAgent)."""
+    """Enable/disable auto-start on login (Windows HKCU Run, macOS LaunchAgent, or Linux XDG)."""
     if sys.platform == "darwin":
         return _set_macos_launch_agent(enabled)
+    if sys.platform.startswith("linux"):
+        return _set_linux_autostart(enabled)
     try:
         import winreg  # type: ignore
     except ImportError:

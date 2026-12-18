@@ -79,6 +79,19 @@ def message_box(text: str) -> None:
             return
         except Exception:  # noqa: BLE001
             pass
+    elif sys.platform.startswith("linux"):
+        try:
+            import shutil
+            import subprocess
+
+            if shutil.which("notify-send"):
+                subprocess.run(["notify-send", APP_TITLE, text], check=False, timeout=5)
+                return
+            if shutil.which("zenity"):
+                subprocess.run(["zenity", "--info", "--title", APP_TITLE, "--text", text], check=False, timeout=10)
+                return
+        except Exception:  # noqa: BLE001
+            pass
     print(text)
 
 

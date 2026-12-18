@@ -1,6 +1,6 @@
-# Shinooz Studio (Web · Windows · macOS)
+# Shinooz Studio (Web · Windows · macOS · Linux)
 
-Ứng dụng đa nền tảng (**Web WebHID**, **Windows**, **macOS**) điều khiển bàn phím cơ & Hall Effect thông qua giao thức HID gốc — không cần cài driver hãng cồng kềnh.
+Ứng dụng đa nền tảng (**Web WebHID**, **Windows**, **macOS**, **Linux**) điều khiển bàn phím cơ & Hall Effect thông qua giao thức HID gốc — không cần cài driver hãng cồng kềnh.
 
 ## Dùng trực tiếp trên Web (Không cần cài đặt)
 
@@ -34,7 +34,7 @@
 
 ---
 
-## Tải ứng dụng (Windows & macOS)
+## Tải ứng dụng (Windows · macOS · Linux)
 
 Bạn có thể tải trực tiếp từ thư mục **[`install/`](install/)** trong repo hoặc mục **[GitHub Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest)**:
 
@@ -42,8 +42,9 @@ Bạn có thể tải trực tiếp từ thư mục **[`install/`](install/)** t
 | :--- | :--- | :--- | :--- |
 | **Windows** (64-bit) | `Shinooz-Studio-Windows-x64.exe` | Windows 10 / 11 (x64), WebView2 | [Tải từ `install/`](https://github.com/Shinooz2High/Shinooz-Studio/raw/main/install/Shinooz-Studio-Windows-x64.exe) · [Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) |
 | **macOS** (Apple Silicon) | `Shinooz-Studio-macOS-arm64.dmg` | macOS 12 Monterey trở lên | [Tải từ `install/`](https://github.com/Shinooz2High/Shinooz-Studio/raw/main/install/Shinooz-Studio-macOS-arm64.dmg) · [Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) |
+| **Linux** (x86_64) | `Shinooz-Studio-Linux-x86_64.tar.gz` | Ubuntu / Debian / Fedora / Arch + WebKitGTK | [Tải từ Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) |
 
-> **Lưu ý:** Các file cài đặt cho **Windows (`.exe`)** và **macOS (`.dmg`)** được build tự động qua [GitHub Actions](https://github.com/Shinooz2High/Shinooz-Studio/actions) mỗi khi phát hành phiên bản mới (tag `v*`).
+> **Lưu ý:** Các file cài đặt cho **Windows (`.exe`)**, **macOS (`.dmg`)** và **Linux (`.tar.gz`)** được build tự động qua [GitHub Actions](https://github.com/Shinooz2High/Shinooz-Studio/actions) mỗi khi phát hành phiên bản mới (tag `v*`).
 
 ### Hướng dẫn cài đặt trên Windows
 1. Tải tệp `Shinooz-Studio-Windows-x64.exe` từ [Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest).
@@ -57,6 +58,23 @@ Bạn có thể tải trực tiếp từ thư mục **[`install/`](install/)** t
 4. **Cấp quyền cho macOS** (bắt buộc để giao tiếp USB HID & chạy Macro):
    - Mở **System Settings → Privacy & Security → Input Monitoring** → bật **Shinooz Studio** (để đọc/ghi USB HID).
    - Mở **System Settings → Privacy & Security → Accessibility** → bật **Shinooz Studio** (nếu sử dụng tính năng Macro Engine).
+
+### Hướng dẫn cài đặt trên Linux
+1. Tải tệp `Shinooz-Studio-Linux-x86_64.tar.gz` từ [Releases](https://github.com/Shinooz2High/Shinooz-Studio/releases/latest) và giải nén:
+   ```bash
+   tar -xzf Shinooz-Studio-Linux-x86_64.tar.gz
+   cd Shinooz-Studio-Linux-x86_64
+   ```
+2. **Cấp quyền USB HID (udev rules)** — bắt buộc 1 lần duy nhất cho cả bản Desktop và bản Web (Chrome/Edge WebHID trên Linux):
+   ```bash
+   chmod +x install-udev.sh && ./install-udev.sh
+   ```
+   Sau đó rút cáp bàn phím và cắm lại.
+3. Cài WebKitGTK (nếu chưa có trên Ubuntu/Debian) và chạy app:
+   ```bash
+   sudo apt install -y libwebkit2gtk-4.1-0 python3-gi gir1.2-webkit2-4.1
+   ./shinooz-studio
+   ```
 
 ---
 
@@ -99,6 +117,12 @@ python main.py --headless-port 8765   # Chỉ chạy HTTP API (dùng cho test)
   python3 build_macos.py
   # Xuất ra: dist/Shinooz Studio.app và dist/Shinooz-Studio-macOS-<arch>.dmg
   ```
+- **Trên Linux:**
+  ```bash
+  sudo apt install -y libhidapi-dev libudev-dev
+  python3 build_linux.py
+  # Xuất ra: dist/Shinooz-Studio-Linux-<arch>.tar.gz
+  ```
 
 ### 4. Chạy kiểm thử (Tests)
 ```bash
@@ -114,19 +138,23 @@ python -m pytest -q
 ├── x82_studio.py               # Launcher mở trực tiếp Attack Shark X82 Pro HE
 ├── build_exe.py                # Script đóng gói Windows (.exe)
 ├── build_macos.py              # Script đóng gói macOS (.app + .dmg)
-├── requirements.txt            # Thư viện Python (Windows + macOS)
+├── build_linux.py              # Script đóng gói Linux (.tar.gz)
+├── linux/                      # udev rules & script cấp quyền USB HID cho Linux
+├── requirements.txt            # Thư viện Python (Windows + macOS + Linux)
 ├── backend/
-│   ├── hid_transport.py        # USB HID đa nền tảng (Win32 ctypes / macOS hidapi)
+│   ├── hid_transport.py        # USB HID đa nền tảng (Win32 ctypes / macOS & Linux hidapi)
 │   ├── ry5088_transport.py     # USB HID cho Attack Shark X82 Pro HE (Win32 / hidapi)
+│   ├── aula_win60_transport.py # USB HID cho Aula WIN 60 HE / Pro / Max / SE (Win32 / hidapi)
 │   ├── macro_engine.py         # Macro Engine (Win32 SendInput / macOS CoreGraphics)
 │   ├── protocol.py             # Giao thức SONiX / Monka 3098 Pro v2
 │   ├── ry5088_protocol.py      # Giao thức RY5088 / Hall Effect
-│   ├── config_store.py         # Lưu cấu hình + tự khởi động (Win Registry / macOS LaunchAgent)
-│   ├── app_icon.py             # Tạo icon .ico (Windows) & .icns (macOS)
+│   ├── aula_win60_protocol.py  # Giao thức Aula WIN 60 HE (HED / Sayo / Magnet)
+│   ├── config_store.py         # Lưu cấu hình + tự khởi động (Win / macOS / Linux XDG)
+│   ├── app_icon.py             # Tạo icon .ico (Windows), .icns (macOS) & .png (Linux)
 │   └── server.py               # Local HTTP API & static file server
-├── frontend/                   # React + TypeScript + Vite + Tailwind CSS
+├── frontend/                   # React + TypeScript + Vite + Tailwind CSS + WebHID
 ├── tests/                      # Pytest unit & API test suite
-└── .github/workflows/          # CI/CD tự động test & build Windows + macOS
+└── .github/workflows/          # CI/CD tự động test & build Windows + macOS + Linux + Web
 ```
 
 ---
