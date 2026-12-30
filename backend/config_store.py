@@ -54,6 +54,7 @@ VALID_DEVICES = (
     "aula-f75-max",
     "aula-s75",
     "aula-s75-pro",
+    "atk-rs6",
 )
 
 BUILTIN_MODEL_IDS = (
@@ -68,6 +69,7 @@ BUILTIN_MODEL_IDS = (
     "aula-f75-max",
     "aula-s75",
     "aula-s75-pro",
+    "atk-rs6",
 )
 
 DEFAULT_MODELS: list[dict[str, Any]] = [
@@ -224,6 +226,20 @@ DEFAULT_MODELS: list[dict[str, Any]] = [
         "builtin": True,
         "notes": "Layout 75% Gasket (80 phím) + Màn hình TFT + Núm xoay · Tri-Mode · SinoWealth / SONiX HID",
         "webDriverUrl": "https://www.aulastar.com/",
+    },
+    {
+        "id": "atk-rs6",
+        "name": "ATK RS6",
+        "brand": "ATK",
+        "layout": "65",
+        "vid": "373B",
+        "pid": "",
+        "usagePage": "FF00",
+        "protocol": "atk_hub_he",
+        "hasTft": False,
+        "builtin": True,
+        "notes": "Layout 65% Hall Effect (68 phím) · VID 0x373B/0x3554 · 0.001–3.3mm · 8000Hz · Chế độ preview/cần capture ATK HUB để ghi HID",
+        "webDriverUrl": "https://hub.atk.pro/",
     },
 ]
 

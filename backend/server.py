@@ -21,6 +21,8 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from backend import APP_VERSION
+from backend.atk_rs6_protocol import ATK_RS6_DEVICE_IDS, ATK_RS6_VARIANTS
+from backend.atk_rs6_transport import AtkRs6HidTransport, enumerate_atk_rs6_devices
 from backend.aula_75_protocol import (
     AULA_75_DEVICE_IDS,
     AULA_75_TFT_DEVICE_IDS,
@@ -414,11 +416,13 @@ class StudioState:
         self.x82_transport = x82_transport if x82_transport is not None else Ry5088HidTransport()
         self.aula_transport = aula_transport if aula_transport is not None else AulaWin60HidTransport()
         self.aula75_transport = aula75_transport if aula75_transport is not None else Aula75HidTransport()
+        self.atk_rs6_transport = AtkRs6HidTransport()
         self.config = config_store if config_store is not None else ConfigStore()
         self.enumerator = enumerator or enumerate_monka_devices
         self.x82_enumerator = x82_enumerator or enumerate_x82_devices
         self.aula_enumerator = aula_enumerator or enumerate_aula_win60_devices
         self.aula75_enumerator = aula75_enumerator or enumerate_aula_75_devices
+        self.atk_rs6_enumerator = enumerate_atk_rs6_devices
         self.static_dir = static_dir or resolve_static_dir()
         self.allow_auto_sync = allow_auto_sync
         self.legacy_gif = legacy_gif
@@ -459,8 +463,14 @@ class StudioState:
         target = device_id if device_id is not None else self.active_device
         return target in AULA_75_TFT_DEVICE_IDS
 
+    def is_atk_rs6(self, device_id: str | None = None) -> bool:
+        target = device_id if device_id is not None else self.active_device
+        return target in ATK_RS6_DEVICE_IDS
+
     @property
     def transport(self) -> Any:
+        if self.is_atk_rs6():
+            return self.atk_rs6_transport
         if self.is_aula_75():
             return self.aula75_transport
         if self.is_aula_win60():
@@ -568,6 +578,24 @@ class StudioState:
                     "connected": aula75_connected and self.active_device == dev_id,
                     "hallEffect": False,
                     "hasTft": bool(meta.get("hasTft", False)),
+                }
+            )
+        try:
+            atk_rs6_present = bool(self.atk_rs6_enumerator())
+        except Exception:  # noqa: BLE001
+            atk_rs6_present = False
+        atk_rs6_connected = bool(self.atk_rs6_transport.connected)
+        for dev_id in ATK_RS6_DEVICE_IDS:
+            meta = ATK_RS6_VARIANTS[dev_id]
+            devices.append(
+                {
+                    "id": dev_id,
+                    "name": str(meta["name"]),
+                    "layout": str(meta["layout"]),
+                    "detected": atk_rs6_present or (atk_rs6_connected and self.active_device == dev_id),
+                    "connected": atk_rs6_connected and self.active_device == dev_id,
+                    "hallEffect": True,
+                    "hasTft": False,
                 }
             )
         return {
@@ -792,6 +820,8 @@ class StudioState:
                     for layer_idx in range(len(unique_frames))
                 ]
                 delays = unique_delays
+        elif self.is_atk_rs6():
+            self.atk_rs6_transport.require_protocol_capture()
         elif self.is_aula_75():
             proto = str(getattr(self.aula75_transport, "protocol_kind", "sinowealth"))
             if proto == "dongle":
@@ -1105,6 +1135,8 @@ def r_save_custom_flash(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.stop_stream()
     st.ensure_connected()
     colors = _clean_color_map(body.get("colors"))
+    if st.is_atk_rs6():
+        st.atk_rs6_transport.require_protocol_capture()
     if st.is_aula_75():
         bright = min(4, max(0, _int(body, "brightness", 4)))
         proto = str(getattr(st.aula75_transport, "protocol_kind", "sinowealth"))
@@ -1167,6 +1199,8 @@ def r_builtin_mode(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.ensure_tft_idle()
     st.stop_stream()
     st.ensure_connected()
+    if st.is_atk_rs6():
+        st.atk_rs6_transport.require_protocol_capture()
     if st.is_aula_75():
         proto = str(getattr(st.aula75_transport, "protocol_kind", "sinowealth"))
         mode = _int(body, "mode", 0)
@@ -1249,6 +1283,8 @@ def r_readback(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.ensure_tft_idle()
     st.stop_stream()
     st.ensure_connected()
+    if st.is_atk_rs6():
+        st.atk_rs6_transport.require_protocol_capture()
     if st.is_aula_75():
         colors = st.aula75_transport.readback_custom_rgb()
         return {"colors": colors, "raw": colors}
@@ -1273,6 +1309,8 @@ def r_test_slot(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     slot_raw = body.get("slot")
     color = _clean_rgb(body.get("color", [255, 255, 255]))
     black = (0, 0, 0)
+    if st.is_atk_rs6():
+        st.atk_rs6_transport.require_protocol_capture()
     if st.is_aula_75():
         if slot_raw is None:
             colors = {str(s): black for s in AULA_75_VALID_SLOTS}
@@ -1496,9 +1534,13 @@ def _require_he_device(st: StudioState) -> tuple[str, Any]:
         st.stop_stream()
         st.ensure_connected()
         return ("aula", st.aula_transport)
+    if st.is_atk_rs6():
+        st.stop_stream()
+        st.ensure_connected()
+        st.atk_rs6_transport.require_protocol_capture()
     raise ApiError(
         400,
-        "Tính năng Hall Effect chỉ áp dụng khi đang chọn bàn phím Hall Effect (X82 Pro HE hoặc Aula WIN 60 HE).",
+        "Tính năng Hall Effect chỉ áp dụng khi đang chọn bàn phím Hall Effect (X82 Pro HE, Aula WIN 60 HE hoặc ATK RS6).",
     )
 
 

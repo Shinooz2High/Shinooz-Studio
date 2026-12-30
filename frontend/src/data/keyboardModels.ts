@@ -7,6 +7,11 @@ import {
   TFT_SCREEN_RECT,
 } from './monka3098Layout';
 import {
+  ATK_RS6_BOARD_HEIGHT_U,
+  ATK_RS6_BOARD_WIDTH_U,
+  ATK_RS6_KEYS,
+} from './atkRs6Layout';
+import {
   AULA_75_BOARD_HEIGHT_U,
   AULA_75_BOARD_WIDTH_U,
   AULA_75_KNOB_RECT,
@@ -131,12 +136,6 @@ export const ATTACK_SHARK_X82_KEYS: KeyDef[] = [
   { id: 'right', label: '▶', defaultSlot: 102, x: 15.0, y: 5.25, width: 1, height: 1, group: 'arrow' },
 ];
 
-// 65% Layout (68 keys) derived cleanly from 75% minus F-row
-const LAYOUT_65_KEYS: KeyDef[] = ATTACK_SHARK_X82_KEYS.filter((k) => k.y >= 1.25).map((k) => ({
-  ...k,
-  y: Number((k.y - 1.25).toFixed(2)),
-}));
-
 export const LAYOUT_TEMPLATES: Record<KeyboardLayoutId, LayoutTemplate> = {
   '98': {
     id: '98',
@@ -177,11 +176,11 @@ export const LAYOUT_TEMPLATES: Record<KeyboardLayoutId, LayoutTemplate> = {
   },
   '65': {
     id: '65',
-    labelVi: '65% Compact (68 phím)',
-    labelEn: '65% Compact (68 Keys)',
-    widthU: 16.0,
-    heightU: 5.0,
-    keys: LAYOUT_65_KEYS,
+    labelVi: '65% Hall Effect (68 phím · ATK RS6)',
+    labelEn: '65% Hall Effect (68 Keys · ATK RS6)',
+    widthU: ATK_RS6_BOARD_WIDTH_U,
+    heightU: ATK_RS6_BOARD_HEIGHT_U,
+    keys: ATK_RS6_KEYS,
   },
   '60': {
     id: '60',
@@ -347,5 +346,19 @@ export const DEFAULT_KEYBOARD_MODELS: KeyboardModelProfile[] = [
     builtin: true,
     notes: 'Layout 75% Gasket (80 phím) + Màn hình TFT + Núm xoay · Tri-Mode · SinoWealth / SONiX HID',
     webDriverUrl: 'https://www.aulastar.com/',
+  },
+  {
+    id: 'atk-rs6',
+    name: 'ATK RS6',
+    brand: 'ATK',
+    layout: '65',
+    vid: '373B',
+    pid: '',
+    usagePage: 'FF00',
+    protocol: 'atk_hub_he',
+    hasTft: false,
+    builtin: true,
+    notes: 'Layout 65% Hall Effect (68 phím) · VID 0x373B/0x3554 · 0.001–3.3mm · 8000Hz · Chế độ preview/cần capture ATK HUB để ghi HID',
+    webDriverUrl: 'https://hub.atk.pro/',
   },
 ];

@@ -89,7 +89,8 @@ export type DeviceId =
   | 'aula-f75-pro'
   | 'aula-f75-max'
   | 'aula-s75'
-  | 'aula-s75-pro';
+  | 'aula-s75-pro'
+  | 'atk-rs6';
 
 export interface DeviceEntry {
   id: DeviceId;

@@ -1286,6 +1286,15 @@ class WebHidStudioBackend {
         hallEffect: false,
         hasTft: true,
       },
+      {
+        id: 'atk-rs6',
+        name: 'ATK RS6',
+        layout: '65% (68 Keys · Hall Effect)',
+        detected: false,
+        connected: false,
+        hallEffect: true,
+        hasTft: false,
+      },
     ];
     return { activeDevice: this.activeDevice, devices };
   }
