@@ -112,16 +112,42 @@ export function buildGradientMap(
 }
 
 export type ProceduralEffectId =
+  // Universal
   | 'rainbowWave'
   | 'cyberpunk'
   | 'matrix'
   | 'fire'
   | 'ocean'
+  | 'starlight'
+  | 'breatheAurora'
+  | 'knightRider'
+  | 'candyPop'
+  | 'thunderStorm'
+  // 60% Layout (Aula WIN 60 HE / Pro / Max / SE)
   | 'rubyHeartbeat'
   | 'ecgToHeart'
   | 'sakuraRuby'
   | 'crystalFrostHeart'
-  | 'heartSpiral';
+  | 'heartSpiral'
+  | 'rapidTrigger60'
+  | 'cyberPulse60'
+  | 'galaxyOrbit60'
+  | 'lavaLamp60'
+  // 75% / 82-Key Layout (Attack Shark X82 Pro HE, Aula F75 / S75)
+  | 'esportsWasd75'
+  | 'aurora75'
+  | 'synthwave75'
+  | 'plasmaCore75'
+  // 98% Layout (Monka 3098 Pro v2)
+  | 'numpadPulse98'
+  | 'tftSpotlight98'
+  | 'dualZone98'
+  | 'radarSweep98'
+  // 65% Layout
+  | 'arrowCluster65'
+  | 'neonHorizon65'
+  | 'sunsetDrift65'
+  | 'vaporGrid65';
 
 // Exact 20 ruby-red translucent keycaps forming the pixel heart on the user's Aula WIN 60 HE
 export const WIN60_RUBY_HEART_KEY_IDS = new Set([
@@ -288,6 +314,161 @@ export function generateProceduralAnimation(
           const base = lerpColor([10, 16, 30], [70, 195, 255], beam * 0.75);
           rgb = lerpColor(base, [255, 255, 255], Math.pow(beam, 2) * 0.9);
         }
+      } else if (effect === 'starlight') {
+        const seed = Math.sin(k.defaultSlot * 78.233 + Math.floor(nx * 31) * 12.9898) * 43758.5453;
+        const offset = seed - Math.floor(seed);
+        const twinkle = Math.pow(Math.max(0, Math.sin((phase + offset) * Math.PI * 2)), 10);
+        const starTint: RgbColor = offset < 0.33 ? [140, 225, 255] : offset < 0.66 ? [255, 220, 140] : [255, 255, 255];
+        rgb = lerpColor([6, 10, 28], starTint, twinkle);
+      } else if (effect === 'breatheAurora') {
+        const breath = 0.25 + 0.75 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
+        const hue = (phase * 360 + nx * 90) % 360;
+        const [r, g, b] = hslToRgb(hue, 90, 52);
+        rgb = [clampByte(r * breath), clampByte(g * breath), clampByte(b * breath)];
+      } else if (effect === 'knightRider') {
+        const sweep = Math.abs((phase * 2) % 2 - 1); // 0 -> 1 -> 0
+        const dist = Math.abs(nx - sweep);
+        const beam = Math.exp(-Math.pow(dist / 0.11, 2));
+        const core = Math.exp(-Math.pow(dist / 0.04, 2));
+        rgb = lerpColor(lerpColor([14, 4, 12], [255, 20, 55], beam), [255, 230, 235], core * 0.8);
+      } else if (effect === 'candyPop') {
+        const wave = Math.sin((nx * 2.0 + ny * 0.9 - phase * 2) * Math.PI * 2) * 0.5 + 0.5;
+        const wave2 = Math.cos((nx * 1.3 - ny * 1.4 + phase * 2) * Math.PI * 2) * 0.5 + 0.5;
+        const c1 = lerpColor([255, 130, 210], [115, 245, 215], wave);
+        rgb = lerpColor(c1, [175, 155, 255], wave2 * 0.55);
+      } else if (effect === 'thunderStorm') {
+        const cloud = 0.5 + 0.5 * Math.sin((nx * 3 - phase * 2) * Math.PI * 2);
+        const base = lerpColor([8, 16, 42], [28, 52, 105], cloud);
+        const bolt1 = Math.exp(-Math.pow((phase - 0.22) / 0.03, 2)) * Math.exp(-Math.pow((nx - 0.30) / 0.14, 2));
+        const bolt2 = Math.exp(-Math.pow((phase - 0.71) / 0.035, 2)) * Math.exp(-Math.pow((nx - 0.72) / 0.16, 2));
+        const flash = Math.min(1, (bolt1 + bolt2) * 1.3);
+        rgb = lerpColor(base, [225, 245, 255], flash);
+      } else if (effect === 'rapidTrigger60') {
+        const isWasd = k.id === 'w' || k.id === 'a' || k.id === 's' || k.id === 'd';
+        const isSpace = k.id === 'space';
+        const dxW = nx - 0.22;
+        const dyW = ny - 0.52;
+        const distW = Math.sqrt(dxW * dxW + dyW * dyW);
+        const ring = Math.exp(-Math.pow((distW - phase * 1.2) / 0.12, 2)) * (1 - phase * 0.5);
+        if (isWasd) {
+          rgb = lerpColor([0, 210, 255], [255, 255, 255], 0.4 + 0.6 * Math.sin(phase * Math.PI * 2));
+        } else if (isSpace) {
+          rgb = lerpColor([16, 185, 129], [0, 245, 255], 0.5 + 0.5 * Math.sin(phase * Math.PI * 4));
+        } else {
+          rgb = lerpColor([10, 14, 26], [0, 225, 255], Math.min(1, ring * 1.2));
+        }
+      } else if (effect === 'cyberPulse60') {
+        const diag = (nx + ny * 0.85 - phase * 2 + 4) % 1;
+        const band = Math.pow(Math.max(0, 1 - Math.min(diag, 1 - diag) * 5.2), 2);
+        const accent = Math.sin((nx * 4 + phase * 2) * Math.PI) * 0.5 + 0.5;
+        const c = lerpColor([255, 0, 128], [0, 230, 255], accent);
+        rgb = lerpColor([14, 8, 28], c, 0.2 + 0.8 * band);
+      } else if (effect === 'galaxyOrbit60') {
+        const dx = (nx - 0.5) * 1.8;
+        const dy = ny - 0.5;
+        const r = Math.sqrt(dx * dx + dy * dy);
+        const ang = Math.atan2(dy, dx);
+        const swirl = 0.5 + 0.5 * Math.sin(ang * 2 + r * 7 - phase * Math.PI * 2);
+        const star = Math.pow(Math.max(0, Math.sin(k.defaultSlot * 17.3 + phase * Math.PI * 4)), 12);
+        const nebula = lerpColor([18, 8, 52], lerpColor([130, 50, 255], [40, 210, 255], r), swirl);
+        rgb = lerpColor(nebula, [255, 255, 255], star * 0.9);
+      } else if (effect === 'lavaLamp60') {
+        const b1 = Math.sin((nx * 3.1 + phase * 2) * Math.PI) * Math.cos((ny * 2.5 - phase * 2) * Math.PI);
+        const b2 = Math.cos((nx * 2.2 - ny * 2.8 + phase * 2) * Math.PI);
+        const blob = Math.max(0, Math.min(1, (b1 + b2) * 0.5 + 0.5));
+        rgb = blob > 0.6
+          ? lerpColor([255, 50, 10], [255, 210, 40], (blob - 0.6) / 0.4)
+          : lerpColor([45, 4, 16], [235, 35, 20], blob / 0.6);
+      } else if (effect === 'esportsWasd75') {
+        const isWasd = k.id === 'w' || k.id === 'a' || k.id === 's' || k.id === 'd';
+        const isArrow = k.group === 'arrow';
+        const isFunc = k.group === 'func';
+        const pulse = 0.55 + 0.45 * Math.sin(phase * Math.PI * 2);
+        if (isWasd) {
+          rgb = lerpColor([255, 20, 60], [255, 160, 175], pulse * 0.6);
+        } else if (isArrow) {
+          rgb = lerpColor([0, 195, 255], [190, 248, 255], pulse * 0.6);
+        } else if (isFunc) {
+          const bar = Math.exp(-Math.pow((nx - phase) / 0.16, 2));
+          rgb = lerpColor([20, 26, 40], [16, 240, 165], bar);
+        } else {
+          const wave = 0.5 + 0.5 * Math.sin((nx * 2 - phase * 2) * Math.PI);
+          rgb = lerpColor([10, 14, 24], [26, 42, 72], wave);
+        }
+      } else if (effect === 'aurora75') {
+        const ribbon = Math.sin((nx * 2.6 + Math.sin(ny * 3.2) * 0.5 - phase * 2) * Math.PI) * 0.5 + 0.5;
+        const topMix = lerpColor([10, 245, 160], [140, 75, 255], ny);
+        rgb = lerpColor([8, 24, 42], topMix, 0.25 + 0.75 * ribbon);
+      } else if (effect === 'synthwave75') {
+        const scan = 0.5 + 0.5 * Math.sin((nx * 3 - phase * 2) * Math.PI * 2);
+        if (ny < 0.45) {
+          rgb = lerpColor([255, 40, 140], [255, 190, 40], (0.45 - ny) / 0.45);
+        } else {
+          rgb = lerpColor([32, 12, 78], [0, 235, 255], scan * (ny - 0.35));
+        }
+      } else if (effect === 'plasmaCore75') {
+        const v1 = Math.sin(nx * 8 + phase * Math.PI * 2);
+        const v2 = Math.sin((ny * 6 - phase * Math.PI * 2));
+        const v3 = Math.sin(Math.sqrt(Math.pow((nx - 0.5) * 8, 2) + Math.pow((ny - 0.5) * 6, 2)) - phase * Math.PI * 2);
+        const hue = (((v1 + v2 + v3 + 3) / 6) * 280 + 180) % 360;
+        rgb = hslToRgb(hue, 95, 52);
+      } else if (effect === 'numpadPulse98') {
+        const isNumpad = k.group === 'numpad';
+        const distFromNum = Math.abs(nx - 0.88);
+        const shock = Math.exp(-Math.pow((distFromNum - phase * 1.1) / 0.11, 2)) * (1 - phase * 0.4);
+        if (isNumpad) {
+          const glow = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+          rgb = lerpColor([180, 35, 255], [0, 240, 255], glow);
+        } else {
+          rgb = lerpColor([12, 16, 30], [0, 235, 210], Math.min(1, shock * 1.25));
+        }
+      } else if (effect === 'tftSpotlight98') {
+        const dxT = (nx - 0.77) * 1.7;
+        const dyT = ny - 0.08;
+        const distT = Math.sqrt(dxT * dxT + dyT * dyT);
+        const wave = 0.5 + 0.5 * Math.sin((distT * 5 - phase * 2) * Math.PI * 2);
+        if (k.group === 'func') {
+          rgb = lerpColor([255, 190, 40], [0, 240, 255], wave);
+        } else {
+          rgb = lerpColor([12, 22, 46], [30, 215, 255], Math.max(0, 1 - distT * 0.85) * (0.35 + 0.65 * wave));
+        }
+      } else if (effect === 'dualZone98') {
+        const wave = 0.5 + 0.5 * Math.sin((ny * 2.2 - phase * 2) * Math.PI * 2);
+        if (k.group === 'numpad' || k.group === 'arrow') {
+          rgb = lerpColor([255, 70, 150], [255, 185, 35], wave);
+        } else {
+          rgb = lerpColor([10, 200, 145], [20, 165, 255], wave);
+        }
+      } else if (effect === 'radarSweep98') {
+        const dx = (nx - 0.5) * 2.0;
+        const dy = ny - 0.5;
+        const ang = (Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2);
+        const diff = (phase - ang + 1) % 1;
+        const trail = diff < 0.35 ? Math.pow(1 - diff / 0.35, 2.2) : 0;
+        rgb = lerpColor([4, 24, 16], [40, 255, 155], trail);
+      } else if (effect === 'arrowCluster65') {
+        const isArrow = k.group === 'arrow';
+        const isRightNav = nx > 0.90;
+        const wave = Math.exp(-Math.pow(((1 - nx) - phase * 1.15) / 0.13, 2));
+        if (isArrow || isRightNav) {
+          rgb = lerpColor([255, 90, 0], [255, 230, 70], 0.5 + 0.5 * Math.sin(phase * Math.PI * 2));
+        } else {
+          rgb = lerpColor([16, 12, 32], [255, 145, 30], wave);
+        }
+      } else if (effect === 'neonHorizon65') {
+        const sweep = Math.sin((nx * 2.2 - phase * 2) * Math.PI * 2) * 0.5 + 0.5;
+        const top = lerpColor([155, 55, 255], [0, 235, 255], sweep);
+        const bot = lerpColor([15, 20, 48], [235, 55, 175], 1 - sweep);
+        rgb = lerpColor(top, bot, ny);
+      } else if (effect === 'sunsetDrift65') {
+        const drift = 0.5 + 0.5 * Math.sin((nx * 1.8 - phase * 2) * Math.PI * 2);
+        const cTop = lerpColor([255, 95, 65], [255, 195, 75], drift);
+        const cBot = lerpColor([95, 25, 140], [235, 65, 145], drift);
+        rgb = lerpColor(cTop, cBot, ny);
+      } else if (effect === 'vaporGrid65') {
+        const rowPulse = 0.5 + 0.5 * Math.sin((ny * 5 - phase * 4) * Math.PI);
+        const colPulse = 0.5 + 0.5 * Math.cos((nx * 6 + phase * 2) * Math.PI);
+        rgb = lerpColor([255, 65, 185], [35, 235, 230], (rowPulse + colPulse) * 0.5);
       }
 
       frame[String(slot)] = rgb;

@@ -23,9 +23,15 @@ import {
   Undo2,
   Upload,
 } from 'lucide-react';
+import {
+  detectGifLayout,
+  getLayoutLedEffects,
+  getStudioGifsForLayout,
+  LAYOUT_BADGE_LABELS,
+} from '../data/layoutLedEffects';
 import { STUDIO_GIF_CATALOG, StudioGifItem } from '../data/studioGifCatalog';
 import { TRANSLATIONS } from '../i18n/translations';
-import { FitMode, Language, RgbColor } from '../types/studio';
+import { FitMode, KeyboardLayoutId, Language, RgbColor } from '../types/studio';
 import { hexToRgb, ProceduralEffectId, rgbToHex } from '../utils/color';
 
 export type LiveEditTool = 'paint' | 'erase' | 'eyedropper';
@@ -43,6 +49,7 @@ const QUICK_EDIT_SWATCHES: RgbColor[] = [
 
 interface LiveGifTabProps {
   lang: Language;
+  activeLayoutId: KeyboardLayoutId;
   isX82?: boolean;
   streamingActive: boolean;
   fitMode: FitMode;
@@ -93,6 +100,7 @@ interface LiveGifTabProps {
 
 export const LiveGifTab: React.FC<LiveGifTabProps> = ({
   lang,
+  activeLayoutId,
   isX82 = false,
   streamingActive,
   fitMode,
@@ -143,27 +151,26 @@ export const LiveGifTab: React.FC<LiveGifTabProps> = ({
   const t = TRANSLATIONS[lang];
   const [dragging, setDragging] = useState(false);
   const [gifQuery, setGifQuery] = useState('');
+  const [onlyLayoutGifs, setOnlyLayoutGifs] = useState(true);
+
+  const layoutBadge = LAYOUT_BADGE_LABELS[activeLayoutId][lang];
+  const { exclusive: layoutEffects, universal: universalEffects } = useMemo(
+    () => getLayoutLedEffects(activeLayoutId),
+    [activeLayoutId]
+  );
+
+  const layoutScopedGifs = useMemo(
+    () => getStudioGifsForLayout(STUDIO_GIF_CATALOG, activeLayoutId, onlyLayoutGifs),
+    [activeLayoutId, onlyLayoutGifs]
+  );
 
   const filteredStudioGifs = useMemo(() => {
     const q = gifQuery.trim().toLowerCase();
-    if (!q) return STUDIO_GIF_CATALOG;
-    return STUDIO_GIF_CATALOG.filter(
+    if (!q) return layoutScopedGifs;
+    return layoutScopedGifs.filter(
       (item) => item.name.toLowerCase().includes(q) || item.file.toLowerCase().includes(q)
     );
-  }, [gifQuery]);
-
-  const proceduralOptions: Array<{ id: ProceduralEffectId; label: string }> = [
-    { id: 'rubyHeartbeat', label: t.procRubyHeartbeat },
-    { id: 'ecgToHeart', label: t.procEcgToHeart },
-    { id: 'sakuraRuby', label: t.procSakuraRuby },
-    { id: 'crystalFrostHeart', label: t.procCrystalFrostHeart },
-    { id: 'heartSpiral', label: t.procHeartSpiral },
-    { id: 'rainbowWave', label: t.procRainbowWave },
-    { id: 'cyberpunk', label: t.procCyberpunk },
-    { id: 'matrix', label: t.procMatrix },
-    { id: 'fire', label: t.procFire },
-    { id: 'ocean', label: t.procOcean },
-  ];
+  }, [gifQuery, layoutScopedGifs]);
 
   const handleFileInput = (files: FileList | null) => {
     if (files && files[0]) {
@@ -217,25 +224,67 @@ export const LiveGifTab: React.FC<LiveGifTabProps> = ({
         </div>
 
         <div className="rounded-xl border border-[#27272a] bg-[#18181c] p-4">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-100">
-            <Flame className="h-4 w-4 text-amber-400" />
-            {t.proceduralTitle}
-          </h3>
-          <div className="grid grid-cols-2 gap-2">
-            {proceduralOptions.map((item) => {
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+              <Flame className="h-4 w-4 text-amber-400" />
+              {lang === 'vi' ? 'Hiệu ứng riêng cho Layout' : 'Layout-Exclusive Effects'}
+            </h3>
+            <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+              {layoutBadge}
+            </span>
+          </div>
+          <div className="mb-4 grid grid-cols-2 gap-2">
+            {layoutEffects.map((item) => {
               const active = activeProcedural === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => onSelectProcedural(item.id)}
-                  className={`rounded-lg border px-3 py-2 text-xs font-medium transition ${
+                  className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition ${
+                    active
+                      ? 'border-emerald-400/70 bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-400/30'
+                      : 'border-[#27272a] bg-[#111113] text-zinc-200 hover:border-emerald-500/40'
+                  }`}
+                >
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-full border border-white/20"
+                    style={{
+                      background: `linear-gradient(135deg, ${item.accent[0]}, ${item.accent[1]})`,
+                    }}
+                  />
+                  <span className="truncate">{lang === 'vi' ? item.nameVi : item.nameEn}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+            {lang === 'vi'
+              ? `Hiệu ứng đa Layout (${universalEffects.length})`
+              : `Universal Effects (${universalEffects.length})`}
+          </h4>
+          <div className="grid max-h-44 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+            {universalEffects.map((item) => {
+              const active = activeProcedural === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectProcedural(item.id)}
+                  className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition ${
                     active
                       ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
                       : 'border-[#27272a] bg-[#111113] text-zinc-300 hover:border-zinc-600'
                   }`}
                 >
-                  {item.label}
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/15"
+                    style={{
+                      background: `linear-gradient(135deg, ${item.accent[0]}, ${item.accent[1]})`,
+                    }}
+                  />
+                  <span className="truncate">{lang === 'vi' ? item.nameVi : item.nameEn}</span>
                 </button>
               );
             })}
@@ -726,15 +775,41 @@ export const LiveGifTab: React.FC<LiveGifTabProps> = ({
         </div>
       )}
 
-      {/* Full-width: Built-in GIF Effects imported from Keyboard Studio */}
+      {/* Full-width: Built-in GIF Effects filtered by active layout */}
       <div className="rounded-xl border border-[#27272a] bg-[#18181c] p-4 lg:col-span-12">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
-            <Sparkles className="h-4 w-4 text-emerald-400" />
-            {lang === 'vi'
-              ? `Thư viện ${STUDIO_GIF_CATALOG.length} Hiệu ứng GIF từ Keyboard Studio`
-              : `Keyboard Studio GIF Library (${STUDIO_GIF_CATALOG.length} effects)`}
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+              <Sparkles className="h-4 w-4 text-emerald-400" />
+              {lang === 'vi'
+                ? `Thư viện GIF (${filteredStudioGifs.length})`
+                : `GIF Library (${filteredStudioGifs.length})`}
+            </h3>
+            <div className="inline-flex overflow-hidden rounded-lg border border-[#27272a] bg-[#111113] text-[11px]">
+              <button
+                type="button"
+                onClick={() => setOnlyLayoutGifs(true)}
+                className={`px-2.5 py-1 font-medium transition ${
+                  onlyLayoutGifs
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {layoutBadge}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOnlyLayoutGifs(false)}
+                className={`border-l border-[#27272a] px-2.5 py-1 font-medium transition ${
+                  !onlyLayoutGifs
+                    ? 'bg-cyan-500/20 text-cyan-300'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {lang === 'vi' ? `Tất cả (${STUDIO_GIF_CATALOG.length})` : `All (${STUDIO_GIF_CATALOG.length})`}
+              </button>
+            </div>
+          </div>
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-500" />
             <input
@@ -750,6 +825,12 @@ export const LiveGifTab: React.FC<LiveGifTabProps> = ({
         <div className="grid max-h-80 grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
           {filteredStudioGifs.map((item) => {
             const isSelected = !activeProcedural && mediaName === item.file;
+            const gifLayout = detectGifLayout(item);
+            const normalizedActive =
+              activeLayoutId === '75_80_knob' || activeLayoutId === '75_80_tft'
+                ? '75_82'
+                : activeLayoutId;
+            const isExactLayout = gifLayout === normalizedActive;
             return (
               <button
                 key={item.id}
@@ -769,6 +850,11 @@ export const LiveGifTab: React.FC<LiveGifTabProps> = ({
                     loading="lazy"
                     className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
                   />
+                  {isExactLayout && (
+                    <span className="absolute right-1 top-1 rounded bg-emerald-500/90 px-1.5 py-0.5 text-[9px] font-bold text-zinc-950">
+                      {normalizedActive === '75_82' ? '75%' : `${normalizedActive}%`}
+                    </span>
+                  )}
                 </div>
                 <div className="truncate px-2 py-1.5 text-[11px] font-medium text-zinc-200" title={item.name}>
                   {item.name}

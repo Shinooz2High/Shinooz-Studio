@@ -8,14 +8,16 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
+import { getLayoutLedEffects, LAYOUT_BADGE_LABELS } from '../data/layoutLedEffects';
 import { BUILTIN_LED_MODES, KeyDef, resolveKeySlot } from '../data/monka3098Layout';
 import { X82_BUILTIN_LED_MODES } from '../data/x82ProHeLayout';
 import { TRANSLATIONS } from '../i18n/translations';
-import { Language, RgbColor, SavedPreset } from '../types/studio';
-import { buildGradientMap, hexToRgb, rgbToHex } from '../utils/color';
+import { KeyboardLayoutId, Language, RgbColor, SavedPreset } from '../types/studio';
+import { buildGradientMap, hexToRgb, ProceduralEffectId, rgbToHex } from '../utils/color';
 
 interface CustomLedTabProps {
   lang: Language;
+  activeLayoutId: KeyboardLayoutId;
   isX82: boolean;
   layoutKeys: KeyDef[];
   boardWidthU: number;
@@ -44,6 +46,7 @@ interface CustomLedTabProps {
     speed: number;
     direction: number;
   }) => void;
+  onLaunchLayoutEffect?: (effectId: ProceduralEffectId) => void;
 }
 
 const SWATCHES: RgbColor[] = [
@@ -61,6 +64,7 @@ const SWATCHES: RgbColor[] = [
 
 export const CustomLedTab: React.FC<CustomLedTabProps> = ({
   lang,
+  activeLayoutId,
   isX82,
   layoutKeys,
   boardWidthU,
@@ -81,8 +85,11 @@ export const CustomLedTab: React.FC<CustomLedTabProps> = ({
   onDeletePreset,
   onSaveFlash,
   onApplyBuiltinMode,
+  onLaunchLayoutEffect,
 }) => {
   const t = TRANSLATIONS[lang];
+  const layoutEffects = getLayoutLedEffects(activeLayoutId).exclusive;
+  const layoutBadge = LAYOUT_BADGE_LABELS[activeLayoutId][lang];
   const maxBrightness = isX82 ? 4 : 5;
   const maxSpeed = isX82 ? 4 : 5;
   const builtinModes = isX82 ? X82_BUILTIN_LED_MODES : BUILTIN_LED_MODES;
@@ -121,6 +128,43 @@ export const CustomLedTab: React.FC<CustomLedTabProps> = ({
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* Full-width Layout-Specific LED Effects Quick Strip */}
+      {onLaunchLayoutEffect && layoutEffects.length > 0 && (
+        <div className="rounded-xl border border-emerald-500/25 bg-[#18181c] p-3.5 lg:col-span-12">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+              <Sparkles className="h-4 w-4 text-emerald-400" />
+              {lang === 'vi'
+                ? `Hiệu ứng LED thiết kế riêng cho ${layoutBadge}`
+                : `LED Effects for ${layoutBadge}`}
+            </h3>
+            <span className="text-[11px] text-zinc-400">
+              {lang === 'vi'
+                ? 'Tự động đổi theo layout bàn phím đang kết nối · Nhấn để xem trước & chạy'
+                : 'Auto-matched to connected keyboard layout · Click to preview & run'}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {layoutEffects.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onLaunchLayoutEffect(item.id)}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#27272a] bg-[#111113] px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-emerald-400/60 hover:bg-emerald-500/10 hover:text-emerald-200"
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/20"
+                  style={{
+                    background: `linear-gradient(135deg, ${item.accent[0]}, ${item.accent[1]})`,
+                  }}
+                />
+                <span>{lang === 'vi' ? item.nameVi : item.nameEn}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Column 1: Quick Select + Paint Color + Presets (4 cols) */}
       <div className="space-y-4 lg:col-span-4">
         {/* Quick Select */}

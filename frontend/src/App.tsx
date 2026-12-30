@@ -13,6 +13,11 @@ import { SettingsModal } from './components/SettingsModal';
 import { TftRtcTab } from './components/TftRtcTab';
 import { DEFAULT_KEYBOARD_MODELS, LAYOUT_TEMPLATES } from './data/keyboardModels';
 import {
+  getDefaultEffectForLayout,
+  isEffectForLayout,
+  LAYOUT_BADGE_LABELS,
+} from './data/layoutLedEffects';
+import {
   KeyDef,
   MONKA_3098_KEYS,
   REPAIRED_DEFAULT_SLOTS,
@@ -107,7 +112,14 @@ function isAula75Model(model: KeyboardModelProfile): boolean {
   return AULA_75_MODEL_IDS.has(model.id) || model.protocol.startsWith('aula_75');
 }
 
+function isAtkRs6Model(model: KeyboardModelProfile): boolean {
+  return model.id === 'atk-rs6' || model.protocol === 'atk_hub_he';
+}
+
 function resolveBackendDeviceId(model: KeyboardModelProfile): DeviceId {
+  if (isAtkRs6Model(model)) {
+    return 'atk-rs6';
+  }
   if (model.id === 'attack-shark-x82-pro-he' || model.protocol === 'ry5088') {
     return 'x82-pro-he';
   }
@@ -130,6 +142,9 @@ function hallEffectSpecForModel(model: KeyboardModelProfile): {
   maxActuationMm: number;
   stepMm: number;
 } {
+  if (isAtkRs6Model(model)) {
+    return { minActuationMm: 0.001, maxActuationMm: 3.3, stepMm: 0.01 };
+  }
   if (model.id === 'aula-win60-he-max' || model.protocol === 'aula_win60_magnet') {
     return { minActuationMm: 0.01, maxActuationMm: 3.4, stepMm: 0.01 };
   }
@@ -176,7 +191,8 @@ export function App() {
     activeModel.id === 'attack-shark-x82-pro-he' || activeModel.protocol === 'ry5088';
   const isAulaWin60Active = isAulaWin60Model(activeModel);
   const isAula75Active = isAula75Model(activeModel);
-  const isHallEffectActive = isX82Active || isAulaWin60Active;
+  const isAtkRs6Active = isAtkRs6Model(activeModel);
+  const isHallEffectActive = isX82Active || isAulaWin60Active || isAtkRs6Active;
   const useDirectMatrixSlot = isHallEffectActive || isAula75Active;
   const heSpec = useMemo(() => hallEffectSpecForModel(activeModel), [activeModel]);
   const activeKeyMap = useMemo(
@@ -406,12 +422,49 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [activeTab, pauseLivePreview, livePreviewIdx, effectiveLiveFrames, liveCompiled.delaysMs, liveSpeed]);
 
+  // Auto-switch procedural LED effect whenever the active keyboard layout changes
+  useEffect(() => {
+    setActiveProcedural((prev) => {
+      if (prev && isEffectForLayout(prev, activeModel.layout)) return prev;
+      return getDefaultEffectForLayout(activeModel.layout);
+    });
+    setLivePreviewIdx(0);
+  }, [activeModel.layout]);
+
   // Handlers
   const handleConnect = async () => {
     setConnecting(true);
     try {
       const next = await api.connect();
       setStatus(next);
+      // Auto-sync active keyboard model & layout-specific LED effects to the connected device
+      if (next.activeDevice) {
+        const matched = models.find((m) => resolveBackendDeviceId(m) === next.activeDevice);
+        if (matched) {
+          if (matched.id !== activeModel.id) {
+            setSelectedKeyIds(new Set());
+            setConfig((prev) => ({
+              ...prev,
+              activeModelId: matched.id,
+              activeDevice: next.activeDevice,
+            }));
+          }
+          setRawLiveFrames([]);
+          setLiveOverlayUrl(null);
+          setLiveMediaName(null);
+          setLiveSourceCrop(undefined);
+          setLiveFrameOverrides({});
+          setActiveProcedural(getDefaultEffectForLayout(matched.layout));
+          setLivePreviewIdx(0);
+          const layoutText = LAYOUT_BADGE_LABELS[matched.layout][config.language];
+          pushToast(
+            'success',
+            config.language === 'vi'
+              ? `Đã kết nối ${matched.name} · Hiển thị hiệu ứng LED cho ${layoutText}`
+              : `Connected ${matched.name} · Loaded LED effects for ${layoutText}`
+          );
+        }
+      }
     } catch (err) {
       pushToast('error', `${t.errPrefix}${(err as Error).message}`);
     } finally {
@@ -1219,6 +1272,7 @@ export function App() {
         {activeTab === 'custom-led' && (
           <CustomLedTab
             lang={config.language}
+            activeLayoutId={activeModel.layout}
             isX82={isHallEffectActive}
             layoutKeys={activeLayout.keys}
             boardWidthU={activeLayout.widthU}
@@ -1252,12 +1306,23 @@ export function App() {
             onDeletePreset={handleDeletePreset}
             onSaveFlash={handleSaveFlash}
             onApplyBuiltinMode={handleApplyBuiltin}
+            onLaunchLayoutEffect={(effectId) => {
+              setRawLiveFrames([]);
+              setLiveOverlayUrl(null);
+              setLiveMediaName(null);
+              setLiveSourceCrop(undefined);
+              setLiveFrameOverrides({});
+              setActiveProcedural(effectId);
+              setLivePreviewIdx(0);
+              setActiveTab('live-gif');
+            }}
           />
         )}
 
         {activeTab === 'live-gif' && (
           <LiveGifTab
             lang={config.language}
+            activeLayoutId={activeModel.layout}
             isX82={isX82Active}
             streamingActive={status.streaming.active}
             fitMode={liveFitMode}
