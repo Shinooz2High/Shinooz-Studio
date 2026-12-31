@@ -12,6 +12,60 @@ export interface StudioGifItem {
 
 export const STUDIO_GIF_CATALOG: StudioGifItem[] = [
   {
+    "id": "atk-rs6-apex-crimson",
+    "name": "ATK RS6 ⚡ Apex Đỏ Đen (Crimson Slash)",
+    "file": "ATK_RS6_Apex_Crimson_Slash.gif",
+    "url": "studio-gifs/ATK_RS6_Apex_Crimson_Slash.gif",
+    "posterUrl": "studio-gifs/ATK_RS6_Apex_Crimson_Slash.gif.png",
+    "sourceCrop": [0.0, 0.0, 1.0, 1.0],
+    "defaultFitMode": "stretch"
+  },
+  {
+    "id": "atk-rs6-rapid-trigger-8k",
+    "name": "ATK RS6 🎯 Rapid Trigger 8K Surge",
+    "file": "ATK_RS6_Rapid_Trigger_8K.gif",
+    "url": "studio-gifs/ATK_RS6_Rapid_Trigger_8K.gif",
+    "posterUrl": "studio-gifs/ATK_RS6_Rapid_Trigger_8K.gif.png",
+    "sourceCrop": [0.0, 0.0, 1.0, 1.0],
+    "defaultFitMode": "stretch"
+  },
+  {
+    "id": "atk-rs6-ice-blade",
+    "name": "ATK RS6 ❄ Lưỡi Băng (Ice Blade Crystal)",
+    "file": "ATK_RS6_Ice_Blade_Crystal.gif",
+    "url": "studio-gifs/ATK_RS6_Ice_Blade_Crystal.gif",
+    "posterUrl": "studio-gifs/ATK_RS6_Ice_Blade_Crystal.gif.png",
+    "sourceCrop": [0.0, 0.0, 1.0, 1.0],
+    "defaultFitMode": "stretch"
+  },
+  {
+    "id": "atk-rs6-carbon-ember",
+    "name": "ATK RS6 🔥 Carbon & Than Hồng",
+    "file": "ATK_RS6_Carbon_Ember_Flow.gif",
+    "url": "studio-gifs/ATK_RS6_Carbon_Ember_Flow.gif",
+    "posterUrl": "studio-gifs/ATK_RS6_Carbon_Ember_Flow.gif.png",
+    "sourceCrop": [0.0, 0.0, 1.0, 1.0],
+    "defaultFitMode": "stretch"
+  },
+  {
+    "id": "atk-rs6-cyber-ecg",
+    "name": "ATK RS6 ♥ Nhịp Tim Cyber ECG",
+    "file": "ATK_RS6_Cyber_ECG_Pulse.gif",
+    "url": "studio-gifs/ATK_RS6_Cyber_ECG_Pulse.gif",
+    "posterUrl": "studio-gifs/ATK_RS6_Cyber_ECG_Pulse.gif.png",
+    "sourceCrop": [0.0, 0.0, 1.0, 1.0],
+    "defaultFitMode": "stretch"
+  },
+  {
+    "id": "atk-rs6-prism-vortex",
+    "name": "ATK RS6 🌈 Lăng Kính Xoáy (Prism Vortex)",
+    "file": "ATK_RS6_Prism_Vortex.gif",
+    "url": "studio-gifs/ATK_RS6_Prism_Vortex.gif",
+    "posterUrl": "studio-gifs/ATK_RS6_Prism_Vortex.gif.png",
+    "sourceCrop": [0.0, 0.0, 1.0, 1.0],
+    "defaultFitMode": "stretch"
+  },
+  {
     "id": "win60-ruby-heartbeat",
     "name": "WIN60 HE ♥ Nhịp Tim Ruby & Sóng Pha Lê",
     "file": "WIN60_HE_Ruby_Heartbeat_Crystal.gif",

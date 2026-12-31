@@ -15,7 +15,7 @@ export const LAYOUT_BADGE_LABELS: Record<KeyboardLayoutId, { vi: string; en: str
   '75_82': { vi: 'Layout 75% (82 phím)', en: '75% Layout (82 Keys)' },
   '75_80_knob': { vi: 'Layout 75% Knob (80 phím)', en: '75% Knob Layout (80 Keys)' },
   '75_80_tft': { vi: 'Layout 75% TFT (80 phím)', en: '75% TFT Layout (80 Keys)' },
-  '65': { vi: 'Layout 65% (67 phím)', en: '65% Layout (67 Keys)' },
+  '65': { vi: 'Layout 65% (68 phím · ATK RS6)', en: '65% Layout (68 Keys · ATK RS6)' },
   '60': { vi: 'Layout 60% (61 phím)', en: '60% Layout (61 Keys)' },
 };
 
@@ -145,7 +145,42 @@ export const LAYOUT_LED_EFFECTS: LayoutLedEffectItem[] = [
     accent: ['#041810', '#28ff9b'],
   },
 
-  // ---- Layout 65% ----
+  // ---- Layout 65% (ATK RS6 · 68 phím Hall Effect) ----
+  {
+    id: 'atkApex65',
+    layouts: ['65'],
+    nameVi: 'ATK RS6 Apex Đỏ Đen',
+    nameEn: 'ATK RS6 Apex Crimson',
+    accent: ['#dc1430', '#fff0f5'],
+  },
+  {
+    id: 'rapidTrigger65',
+    layouts: ['65'],
+    nameVi: '65% Rapid Trigger 8K',
+    nameEn: '65% Rapid Trigger 8K',
+    accent: ['#00ebff', '#10b981'],
+  },
+  {
+    id: 'iceBlade65',
+    layouts: ['65'],
+    nameVi: '65% Lưỡi Băng (Ice Blade)',
+    nameEn: '65% Ice Blade Shimmer',
+    accent: ['#46d2ff', '#ebfaff'],
+  },
+  {
+    id: 'carbonEmber65',
+    layouts: ['65'],
+    nameVi: '65% Carbon & Than Hồng',
+    nameEn: '65% Carbon & Ember',
+    accent: ['#eb480c', '#ffd750'],
+  },
+  {
+    id: 'prismSplit65',
+    layouts: ['65'],
+    nameVi: '65% Lăng Kính Đối Xứng',
+    nameEn: '65% Mirrored Prism',
+    accent: ['#ff3b82', '#38e8ff'],
+  },
   {
     id: 'arrowCluster65',
     layouts: ['65'],
@@ -280,7 +315,7 @@ function normalizeLayoutGroup(layout: KeyboardLayoutId): KeyboardLayoutId {
 export function detectGifLayout(item: StudioGifItem): KeyboardLayoutId | null {
   const hay = `${item.name} ${item.file}`.toUpperCase();
   if (hay.includes('WIN60') || hay.includes('MAD60')) return '60';
-  if (hay.includes('HERO68')) return '65';
+  if (hay.includes('RS6') || hay.includes('ATK') || hay.includes('HERO68')) return '65';
   if (hay.includes('F75') || hay.includes('S75') || hay.includes('X82') || hay.includes('K1')) return '75_82';
   if (hay.includes('3098') || hay.includes('98')) return '98';
   return null;

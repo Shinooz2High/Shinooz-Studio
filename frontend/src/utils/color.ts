@@ -147,7 +147,12 @@ export type ProceduralEffectId =
   | 'arrowCluster65'
   | 'neonHorizon65'
   | 'sunsetDrift65'
-  | 'vaporGrid65';
+  | 'vaporGrid65'
+  | 'atkApex65'
+  | 'rapidTrigger65'
+  | 'iceBlade65'
+  | 'carbonEmber65'
+  | 'prismSplit65';
 
 // Exact 20 ruby-red translucent keycaps forming the pixel heart on the user's Aula WIN 60 HE
 export const WIN60_RUBY_HEART_KEY_IDS = new Set([
@@ -469,6 +474,45 @@ export function generateProceduralAnimation(
         const rowPulse = 0.5 + 0.5 * Math.sin((ny * 5 - phase * 4) * Math.PI);
         const colPulse = 0.5 + 0.5 * Math.cos((nx * 6 + phase * 2) * Math.PI);
         rgb = lerpColor([255, 65, 185], [35, 235, 230], (rowPulse + colPulse) * 0.5);
+      } else if (effect === 'atkApex65') {
+        // Signature ATK crimson racing slash sweeping diagonally with crisp white flash
+        const diag = nx * 0.8 + ny * 0.45;
+        const slash1 = Math.exp(-Math.pow(((diag - (phase * 1.6 - 0.25)) / 0.10), 2));
+        const slash2 = Math.exp(-Math.pow(((diag - (((phase + 0.5) % 1) * 1.6 - 0.25)) / 0.14), 2));
+        const base = lerpColor([18, 4, 8], [220, 20, 48], Math.min(1, slash2 * 0.9));
+        rgb = lerpColor(base, [255, 240, 245], Math.min(1, slash1 * 0.95));
+      } else if (effect === 'rapidTrigger65') {
+        // High-speed 8K Hall Effect pulse radiating from WASD with highlighted arrow cluster
+        const isWasd = ['w', 'a', 's', 'd'].includes(k.id);
+        const isArrow = k.group === 'arrow';
+        const dist = Math.hypot((nx - 0.22) * 1.4, ny - 0.52);
+        const ring = Math.max(0, Math.sin((dist * 7 - phase * 8) * Math.PI));
+        if (isWasd) {
+          rgb = lerpColor([0, 235, 255], [255, 255, 255], 0.35 + 0.65 * Math.sin(phase * Math.PI * 2) ** 2);
+        } else if (isArrow) {
+          rgb = lerpColor([16, 185, 129], [0, 245, 212], 0.5 + 0.5 * Math.cos(phase * Math.PI * 2));
+        } else {
+          rgb = lerpColor([6, 22, 30], [0, 225, 190], Math.pow(ring, 2.4));
+        }
+      } else if (effect === 'iceBlade65') {
+        // Crystalline arctic white-blue shimmer inspired by Ice Blade magnetic switches
+        const glint = 0.5 + 0.5 * Math.sin((nx * 5 - ny * 2.5 + phase * 2) * Math.PI * 2);
+        const frost = 0.5 + 0.5 * Math.cos((nx * 3.2 + phase * 2) * Math.PI * 2);
+        const edgeBoost = k.group === 'mod' || k.group === 'arrow' ? 0.25 : 0;
+        const base = lerpColor([12, 48, 105], [70, 210, 255], frost);
+        rgb = lerpColor(base, [235, 250, 255], Math.min(1, Math.pow(glint, 3) * 0.85 + edgeBoost));
+      } else if (effect === 'carbonEmber65') {
+        // Stealth carbon base with drifting amber-orange embers rising from bottom & nav column
+        const rise = 0.5 + 0.5 * Math.sin((ny * 2.6 + phase * 3 + Math.sin(nx * 9)) * Math.PI);
+        const spark = Math.pow(Math.max(0, Math.sin((nx * 11 - ny * 4 - phase * 6) * Math.PI)), 5);
+        const heat = Math.min(1, (1 - ny * 0.35) * rise * 0.75 + (nx > 0.90 ? 0.35 : 0));
+        const base = lerpColor([14, 12, 16], [235, 72, 12], heat);
+        rgb = lerpColor(base, [255, 215, 80], spark * 0.9);
+      } else if (effect === 'prismSplit65') {
+        // Symmetrical mirrored rainbow prism expanding from center out to both edges
+        const dist = Math.abs(nx - 0.5) * 2;
+        const hue = (dist * 180 + ny * 45 - phase * 360) % 360;
+        rgb = hslToRgb(hue, 95, 56);
       }
 
       frame[String(slot)] = rgb;

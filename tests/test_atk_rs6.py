@@ -39,6 +39,8 @@ def test_atk_rs6_in_default_and_normalized_config():
 def test_atk_rs6_interface_filter():
     assert _is_atk_rs6_interface(ATK_VID_PRIMARY, 0xFF00, "") is True
     assert _is_atk_rs6_interface(ATK_VID_PRIMARY, 0x0001, "ATK RS6") is False
+    # Do not falsely match ATK mouse 8K dongles (e.g. 373B:101B)
+    assert _is_atk_rs6_interface(ATK_VID_PRIMARY, 0xFF05, "ATK Mouse 8K Dongle") is False
     # CompX 0x3554 is shared with other brands (e.g. Aula dongles), so require ATK/RS6 product hint.
     assert _is_atk_rs6_interface(ATK_VID_COMPX, 0xFF00, "2.4G Wireless Receiver") is False
     assert _is_atk_rs6_interface(ATK_VID_COMPX, 0xFF00, "ATK RS6 Receiver") is True

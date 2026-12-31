@@ -118,12 +118,20 @@ function isAula75TftDevice(id: DeviceId): boolean {
   return AULA_75_TFT_DEVICE_IDS.includes(id);
 }
 
+const ATK_VID_PRIMARY = 0x373b;
+const ATK_VID_COMPX = 0x3554;
+const ATK_RS6_UNSUPPORTED_MSG =
+  'ATK RS6 đã được nhận diện (VID 0x373B/0x3554) nhưng giao thức ghi HID riêng của ATK HUB chưa có bản capture thực tế. Vui lòng dùng ATK HUB (https://hub.atk.pro/) để ghi trực tiếp lên phím.';
+
 const ALL_KEYBOARD_FILTERS: Array<{
   vendorId?: number;
   productId?: number;
   usagePage?: number;
   usage?: number;
 }> = [
+  // ATK RS6 (VID 0x373B / CompX 0x3554)
+  { vendorId: ATK_VID_PRIMARY },
+  { vendorId: ATK_VID_COMPX },
   // Aula S75 / F75 Series (SinoWealth Wired, 2.4G Dongle, SONiX alt)
   { vendorId: AULA_75_SINO_VID, productId: AULA_75_SINO_PID },
   { vendorId: AULA_75_DONGLE_VID, productId: AULA_75_DONGLE_PIDS[0] },
@@ -280,6 +288,7 @@ class WebHidStudioBackend {
   private x82Dev: WebHidDevice | null = null;
   private aulaDev: WebHidDevice | null = null;
   private aula75Dev: WebHidDevice | null = null;
+  private atkRs6Dev: WebHidDevice | null = null;
   private x82TravelScale = 200;
   private lastTimeSync: string | null = null;
   private lastError: string | null = null;
@@ -421,12 +430,25 @@ class WebHidStudioBackend {
           this.aula75Dev = dev;
           matchedDevice = isAula75Device(this.activeDevice) ? this.activeDevice : 'aula-s75-pro';
         }
+      } else if (
+        (dev.vendorId === ATK_VID_PRIMARY && !/mouse/i.test(dev.productName || '')) ||
+        (dev.vendorId === ATK_VID_COMPX && /rs6|atk/i.test(dev.productName || '') && !/mouse/i.test(dev.productName || ''))
+      ) {
+        const hasVendor = (dev.collections || []).some((c) => c.usagePage >= 0xff00);
+        if (hasVendor || !this.atkRs6Dev) {
+          if (!dev.opened) await dev.open();
+          this.atkRs6Dev = dev;
+          matchedDevice = 'atk-rs6';
+        }
       }
     }
     return matchedDevice;
   }
 
   private isConnected(): boolean {
+    if (this.activeDevice === 'atk-rs6') {
+      return Boolean(this.atkRs6Dev?.opened);
+    }
     if (this.activeDevice === 'x82-pro-he') {
       return Boolean(this.x82Dev?.opened);
     }
@@ -462,6 +484,25 @@ class WebHidStudioBackend {
   }
 
   private buildStatus(): StatusResponse {
+    if (this.activeDevice === 'atk-rs6') {
+      const connected = Boolean(this.atkRs6Dev?.opened);
+      return {
+        connected,
+        activeDevice: this.activeDevice,
+        device: connected && this.atkRs6Dev
+          ? {
+              vid: `0x${this.atkRs6Dev.vendorId.toString(16).toUpperCase().padStart(4, '0')}`,
+              pid: `0x${this.atkRs6Dev.productId.toString(16).toUpperCase().padStart(4, '0')}`,
+              manufacturer: 'ATK (WebHID)',
+              product: this.atkRs6Dev.productName || 'ATK RS6',
+            }
+          : null,
+        streaming: { active: false, mode: null, fps: 0 },
+        lastTimeSync: this.lastTimeSync,
+        appVersion: APP_VERSION,
+        error: this.lastError,
+      };
+    }
     if (isAula75Device(this.activeDevice)) {
       const connected = Boolean(this.aula75Dev?.opened);
       return {
@@ -669,6 +710,11 @@ class WebHidStudioBackend {
   async scanUsb(): Promise<{ devices: ScannedUsbDevice[] }> {
     const hid = getHid();
     if (!hid) return { devices: [] };
+    try {
+      await hid.requestDevice({ filters: [] });
+    } catch {
+      // User cancelled picker — still return any previously granted devices
+    }
     const granted = await hid.getDevices();
     const grouped = new Map<string, ScannedUsbDevice>();
     for (const dev of granted) {
@@ -729,8 +775,20 @@ class WebHidStudioBackend {
     return { ok: true, lastTimeSync: this.lastTimeSync };
   }
 
+  private guardAtkRs6HardwareWrite(): boolean {
+    if (this.activeDevice !== 'atk-rs6') return false;
+    // Never write unverified HID packets to physical hardware; allow offline Web preview/demo mode.
+    if (this.atkRs6Dev?.opened) {
+      throw new Error(ATK_RS6_UNSUPPORTED_MSG);
+    }
+    return true;
+  }
+
   async saveCustomFlash(colors: Record<string, RgbColor>, brightness: number): Promise<{ ok: boolean }> {
     await this.stopStream();
+    if (this.guardAtkRs6HardwareWrite()) {
+      return { ok: true };
+    }
     if (isAula75Device(this.activeDevice)) {
       const bodies = buildAula75CustomRgbBodies(colors, Math.min(4, Math.max(0, brightness)), true);
       await this.enqueue(async () => {
@@ -766,6 +824,9 @@ class WebHidStudioBackend {
     direction: number;
   }): Promise<{ ok: boolean }> {
     await this.stopStream();
+    if (this.guardAtkRs6HardwareWrite()) {
+      return { ok: true };
+    }
     if (isAula75Device(this.activeDevice)) {
       const body = buildAula75LightBody(
         payload.mode,
@@ -817,6 +878,9 @@ class WebHidStudioBackend {
 
   async readbackLeds(): Promise<{ colors: Record<string, RgbColor> }> {
     await this.stopStream();
+    if (this.activeDevice === 'atk-rs6') {
+      throw new Error(ATK_RS6_UNSUPPORTED_MSG);
+    }
     if (isAula75Device(this.activeDevice)) {
       const colors = await this.enqueue(async () => {
         const dev = this.aula75Dev;
@@ -872,6 +936,9 @@ class WebHidStudioBackend {
     color: RgbColor;
     bypassCalibration?: boolean;
   }): Promise<{ ok: boolean }> {
+    if (this.activeDevice === 'atk-rs6') {
+      throw new Error(ATK_RS6_UNSUPPORTED_MSG);
+    }
     const colors: Record<string, RgbColor> = {};
     if (payload.slot !== null) {
       colors[String(payload.slot)] = payload.color;
@@ -902,6 +969,15 @@ class WebHidStudioBackend {
     mode?: string;
   }): Promise<{ ok: boolean }> {
     await this.stopStream();
+    if (this.guardAtkRs6HardwareWrite()) {
+      this.streamingActive = true;
+      this.streamMode = payload.mode || 'web-preview';
+      const avgDelay = payload.delaysMs.length
+        ? payload.delaysMs.reduce((a, b) => a + b, 0) / payload.delaysMs.length
+        : 50;
+      this.streamFps = Math.round(1000 / Math.max(16, avgDelay));
+      return { ok: true };
+    }
     if (!this.isConnected()) {
       throw new Error('Bàn phím chưa được kết nối WebHID.');
     }
@@ -1290,8 +1366,8 @@ class WebHidStudioBackend {
         id: 'atk-rs6',
         name: 'ATK RS6',
         layout: '65% (68 Keys · Hall Effect)',
-        detected: false,
-        connected: false,
+        detected: Boolean(this.atkRs6Dev),
+        connected: Boolean(this.atkRs6Dev?.opened),
         hallEffect: true,
         hasTft: false,
       },
@@ -1317,6 +1393,9 @@ class WebHidStudioBackend {
       bottomDeadzoneMm: number;
     }>,
   ): Promise<{ ok: boolean; applied: number; travelScale: number }> {
+    if (this.guardAtkRs6HardwareWrite()) {
+      return { ok: true, applied: keys.length, travelScale: 100 };
+    }
     if (isAulaDevice(this.activeDevice)) {
       await this.enqueue(async () => {
         const deadband: Record<number, [number, number]> = {};
@@ -1353,6 +1432,9 @@ class WebHidStudioBackend {
     rtA?: boolean;
     rtB?: boolean;
   }): Promise<{ ok: boolean }> {
+    if (this.guardAtkRs6HardwareWrite()) {
+      return { ok: true };
+    }
     if (isAulaDevice(this.activeDevice)) {
       const pkts = buildHedSocdPackets([[payload.matrixIndexA, payload.matrixIndexB]], payload.enable, 0);
       await this.enqueue(async () => {
@@ -1368,6 +1450,9 @@ class WebHidStudioBackend {
   }
 
   async setPollingRate(hz: number): Promise<{ ok: boolean; hz: number }> {
+    if (this.guardAtkRs6HardwareWrite()) {
+      return { ok: true, hz };
+    }
     if (isAulaDevice(this.activeDevice)) {
       await this.enqueue(() => this.sendAulaHedReport(buildHedPollingRatePacket(hz), 12));
       return { ok: true, hz };
@@ -1377,6 +1462,9 @@ class WebHidStudioBackend {
   }
 
   async setHeProfile(profile: number): Promise<{ ok: boolean; profile: number }> {
+    if (this.guardAtkRs6HardwareWrite()) {
+      return { ok: true, profile };
+    }
     if (isAulaDevice(this.activeDevice)) {
       return { ok: true, profile };
     }

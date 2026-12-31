@@ -36,8 +36,11 @@ from backend.hid_transport import (
 def _is_atk_rs6_interface(vid: int, usage_page: int, product: str) -> bool:
     if vid not in ATK_KNOWN_VIDS:
         return False
+    prod_l = product.lower()
+    if "mouse" in prod_l:
+        return False
     # CompX (0x3554) is shared across brands (e.g. Aula dongles), so require RS6/ATK hint for it.
-    if vid != ATK_VID_PRIMARY and "rs6" not in product.lower() and "atk" not in product.lower():
+    if vid != ATK_VID_PRIMARY and "rs6" not in prod_l and "atk" not in prod_l:
         return False
     return usage_page >= 0xFF00 or usage_page == 0
 
