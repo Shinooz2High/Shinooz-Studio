@@ -20,6 +20,12 @@ import type {
   TftProgressResponse,
 } from '../types/studio';
 import {
+  ATK_RS6_LED_MODE_CUSTOM,
+  ATK_RS6_LED_MODE_STATIC,
+  ATK_RS6_PID_AIR,
+  ATK_RS6_USAGE_PAGE,
+  ATK_VID_COMPX,
+  ATK_VID_PRIMARY,
   AULA_75_DONGLE_PIDS,
   AULA_75_DONGLE_VID,
   AULA_75_SINO_PID,
@@ -54,6 +60,8 @@ import {
   RY5088_VID,
   RY_SCREEN_COLOR_MODE,
   TFT_BLOCK_SIZE,
+  buildAtkRs6CustomRgbPackets,
+  buildAtkRs6ModePacket,
   buildAula75CustomRgbBodies,
   buildAula75LightBody,
   buildAula75ReadCustomRgbBody,
@@ -118,16 +126,15 @@ function isAula75TftDevice(id: DeviceId): boolean {
   return AULA_75_TFT_DEVICE_IDS.includes(id);
 }
 
-const ATK_VID_PRIMARY = 0x373b;
-const ATK_VID_COMPX = 0x3554;
-
 const ALL_KEYBOARD_FILTERS: Array<{
   vendorId?: number;
   productId?: number;
   usagePage?: number;
   usage?: number;
 }> = [
-  // ATK RS6 (VID 0x373B / CompX 0x3554)
+  // ATK RS6 / RS6 Air (VID 0x373B, PID 0x11D0, Usage Page 0xFF60)
+  { vendorId: ATK_VID_PRIMARY, productId: ATK_RS6_PID_AIR, usagePage: ATK_RS6_USAGE_PAGE },
+  { vendorId: ATK_VID_PRIMARY, usagePage: ATK_RS6_USAGE_PAGE },
   { vendorId: ATK_VID_PRIMARY },
   { vendorId: ATK_VID_COMPX },
   // Aula S75 / F75 Series (SinoWealth Wired, 2.4G Dongle, SONiX alt)
@@ -432,8 +439,9 @@ class WebHidStudioBackend {
         (dev.vendorId === ATK_VID_PRIMARY && !/mouse/i.test(dev.productName || '')) ||
         (dev.vendorId === ATK_VID_COMPX && /rs6|atk/i.test(dev.productName || '') && !/mouse/i.test(dev.productName || ''))
       ) {
+        const hasFf60 = hasCollection(dev, ATK_RS6_USAGE_PAGE);
         const hasVendor = (dev.collections || []).some((c) => c.usagePage >= 0xff00);
-        if (hasVendor || !this.atkRs6Dev) {
+        if (hasFf60 || (!this.atkRs6Dev && hasVendor)) {
           if (!dev.opened) await dev.open();
           this.atkRs6Dev = dev;
           matchedDevice = 'atk-rs6';
@@ -773,15 +781,29 @@ class WebHidStudioBackend {
     return { ok: true, lastTimeSync: this.lastTimeSync };
   }
 
+  private async sendAtkRs6Report(payload32: Uint8Array<ArrayBuffer>, delayMs = 1): Promise<void> {
+    const dev = this.atkRs6Dev;
+    if (!dev?.opened) {
+      throw new Error('Bàn phím ATK RS6 / RS6 Air chưa được kết nối WebHID. Hãy bấm "Kết nối".');
+    }
+    await dev.sendReport(0, payload32);
+    if (delayMs > 0) await sleep(delayMs);
+  }
+
   private guardAtkRs6HardwareWrite(): boolean {
     if (this.activeDevice !== 'atk-rs6') return false;
-    // Safe virtual preview mode: never send unverified HID packets to physical ATK RS6 hardware.
-    return true;
+    // Allow virtual preview when no physical ATK RS6 is connected.
+    return !this.atkRs6Dev?.opened;
   }
 
   async saveCustomFlash(colors: Record<string, RgbColor>, brightness: number): Promise<{ ok: boolean }> {
     await this.stopStream();
-    if (this.guardAtkRs6HardwareWrite()) {
+    if (this.activeDevice === 'atk-rs6') {
+      if (!this.atkRs6Dev?.opened) return { ok: true };
+      const packets = buildAtkRs6CustomRgbPackets(colors, Math.min(4, Math.max(0, brightness)), true, true);
+      await this.enqueue(async () => {
+        for (const p of packets) await this.sendAtkRs6Report(p, 2);
+      });
       return { ok: true };
     }
     if (isAula75Device(this.activeDevice)) {
@@ -819,7 +841,16 @@ class WebHidStudioBackend {
     direction: number;
   }): Promise<{ ok: boolean }> {
     await this.stopStream();
-    if (this.guardAtkRs6HardwareWrite()) {
+    if (this.activeDevice === 'atk-rs6') {
+      if (!this.atkRs6Dev?.opened) return { ok: true };
+      const pkt = buildAtkRs6ModePacket(
+        payload.mode || ATK_RS6_LED_MODE_STATIC,
+        payload.color,
+        Math.min(4, payload.brightness),
+        Math.min(5, payload.speed),
+        payload.direction,
+      );
+      await this.enqueue(() => this.sendAtkRs6Report(pkt, 5));
       return { ok: true };
     }
     if (isAula75Device(this.activeDevice)) {
@@ -931,12 +962,17 @@ class WebHidStudioBackend {
     color: RgbColor;
     bypassCalibration?: boolean;
   }): Promise<{ ok: boolean }> {
-    if (this.guardAtkRs6HardwareWrite()) {
-      return { ok: true };
-    }
     const colors: Record<string, RgbColor> = {};
     if (payload.slot !== null) {
       colors[String(payload.slot)] = payload.color;
+    }
+    if (this.activeDevice === 'atk-rs6') {
+      if (!this.atkRs6Dev?.opened) return { ok: true };
+      const packets = buildAtkRs6CustomRgbPackets(colors, 4, true, true);
+      await this.enqueue(async () => {
+        for (const p of packets) await this.sendAtkRs6Report(p, 1);
+      });
+      return { ok: true };
     }
     if (isAula75Device(this.activeDevice)) {
       await this.enqueue(() => this.sendAula75Feature(buildAula75StreamBody(colors), 8));
@@ -993,6 +1029,10 @@ class WebHidStudioBackend {
       await this.enqueue(() =>
         this.sendRyFeature(buildRyLedModePacket(RY_SCREEN_COLOR_MODE, [0, 0, 0], false, 4, 4, 0), 10),
       );
+    } else if (this.activeDevice === 'atk-rs6') {
+      await this.enqueue(() =>
+        this.sendAtkRs6Report(buildAtkRs6ModePacket(ATK_RS6_LED_MODE_CUSTOM, [255, 255, 255], 4), 6),
+      );
     }
 
     void (async () => {
@@ -1002,7 +1042,12 @@ class WebHidStudioBackend {
         const delayMs = Math.max(20, payload.delaysMs[frameIdx % payload.delaysMs.length] ?? 60);
         const t0 = performance.now();
         try {
-          if (isAula75Device(this.activeDevice)) {
+          if (this.activeDevice === 'atk-rs6') {
+            const pkts = buildAtkRs6CustomRgbPackets(frame, 4, false, true);
+            await this.enqueue(async () => {
+              for (const p of pkts) await this.sendAtkRs6Report(p, 0);
+            });
+          } else if (isAula75Device(this.activeDevice)) {
             const body = buildAula75StreamBody(frame);
             await this.enqueue(() => this.sendAula75Feature(body, 4));
           } else if (isAulaDevice(this.activeDevice)) {

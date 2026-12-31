@@ -1035,3 +1035,109 @@ export function buildAula75TftBodies(
   packets.push(buildSinoBody(SINO_CMD_TFT_COMMIT, slotId, 1, 0, new Uint8Array([1])));
   return packets;
 }
+
+// ============================================================================
+// ATK RS6 / RS6 Air (VID 0x373B, PID 0x11D0, Usage Page 0xFF60, 32B Output)
+// Verified from real ATK HUB WebHID capture.
+// ============================================================================
+
+export const ATK_VID_PRIMARY = 0x373b;
+export const ATK_VID_COMPX = 0x3554;
+export const ATK_RS6_PID_AIR = 0x11d0;
+export const ATK_RS6_USAGE_PAGE = 0xff60;
+export const ATK_RS6_PAYLOAD_LEN = 32;
+export const ATK_RS6_LED_MODE_CUSTOM = 0x01;
+export const ATK_RS6_LED_MODE_STATIC = 0x1f;
+
+const ATK_RS6_ROWS = 5;
+const ATK_RS6_COLS = 15;
+
+const ATK_WIDE_KEY_MIRRORS: Record<number, readonly number[]> = {
+  43: [42], // Enter
+  57: [56], // RShift
+  65: [63, 64, 66, 67, 68], // Space
+};
+
+export function buildAtkRs6ModePacket(
+  mode = ATK_RS6_LED_MODE_CUSTOM,
+  color: RgbColor = [255, 255, 255],
+  brightness = 4,
+  speed = 3,
+  direction = 0,
+): Uint8Array<ArrayBuffer> {
+  const pkt = new Uint8Array(ATK_RS6_PAYLOAD_LEN);
+  pkt[0] = 0x07;
+  pkt[1] = 0x41;
+  pkt[2] = mode & 0xff;
+  pkt[3] = direction & 0xff;
+  pkt[4] = brightness <= 5 ? clampByte((clampInt(brightness, 0, 4) / 4) * 255) : clampByte(brightness);
+  pkt[5] = clampByte(color[0] ?? 255);
+  pkt[6] = clampByte(color[1] ?? 255);
+  pkt[7] = clampByte(color[2] ?? 255);
+  pkt[8] = clampByte(clampInt(speed, 0, 5) * 20);
+  return pkt;
+}
+
+export function buildAtkRs6CommitPacket(): Uint8Array<ArrayBuffer> {
+  const pkt = new Uint8Array(ATK_RS6_PAYLOAD_LEN);
+  pkt[0] = 0x03;
+  pkt[1] = 0x96;
+  pkt[2] = 0x12;
+  return pkt;
+}
+
+export function buildAtkRs6CustomRgbPackets(
+  colors: Record<string, RgbColor>,
+  brightness = 4,
+  switchToCustom = true,
+  includeCommit = true,
+): Uint8Array<ArrayBuffer>[] {
+  const total = ATK_RS6_ROWS * ATK_RS6_COLS;
+  const grid: RgbColor[] = Array.from({ length: total }, () => [0, 0, 0]);
+  for (const [key, rgb] of Object.entries(colors)) {
+    const idx = Number(key);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= total || !Array.isArray(rgb) || rgb.length < 3) {
+      continue;
+    }
+    const c: RgbColor = [clampByte(rgb[0]), clampByte(rgb[1]), clampByte(rgb[2])];
+    grid[idx] = c;
+    const mirrors = ATK_WIDE_KEY_MIRRORS[idx];
+    if (mirrors) {
+      for (const m of mirrors) {
+        if (grid[m][0] === 0 && grid[m][1] === 0 && grid[m][2] === 0) {
+          grid[m] = c;
+        }
+      }
+    }
+  }
+
+  const packets: Uint8Array<ArrayBuffer>[] = [];
+  if (switchToCustom) {
+    packets.push(buildAtkRs6ModePacket(ATK_RS6_LED_MODE_CUSTOM, [255, 255, 255], brightness));
+  }
+  for (let row = 0; row < ATK_RS6_ROWS; row++) {
+    for (const [colStart, count] of [
+      [0, 8],
+      [8, 7],
+    ] as const) {
+      const pkt = new Uint8Array(ATK_RS6_PAYLOAD_LEN);
+      pkt[0] = 0x07;
+      pkt[1] = 0x42;
+      pkt[2] = row;
+      pkt[3] = colStart;
+      pkt[4] = count;
+      let pos = 5;
+      for (let col = colStart; col < colStart + count; col++) {
+        const [r, g, b] = grid[row * ATK_RS6_COLS + col];
+        pkt[pos++] = r;
+        pkt[pos++] = g;
+        pkt[pos++] = b;
+      }
+      packets.push(pkt);
+    }
+  }
+  if (includeCommit) {
+    packets.push(buildAtkRs6CommitPacket());
+  }
+  return packets;
+}

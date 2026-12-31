@@ -21,7 +21,15 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from backend import APP_VERSION
-from backend.atk_rs6_protocol import ATK_RS6_DEVICE_IDS, ATK_RS6_VARIANTS
+from backend.atk_rs6_protocol import (
+    ATK_LED_MODE_CUSTOM,
+    ATK_LED_MODE_STATIC,
+    ATK_RS6_DEVICE_IDS,
+    ATK_RS6_VALID_SLOTS,
+    ATK_RS6_VARIANTS,
+    build_atk_rs6_custom_rgb_packets,
+    build_atk_rs6_mode_packet,
+)
 from backend.atk_rs6_transport import AtkRs6HidTransport, enumerate_atk_rs6_devices
 from backend.aula_75_protocol import (
     AULA_75_DEVICE_IDS,
@@ -688,8 +696,8 @@ class StudioState:
     def start_stream(self, frames: list[dict[str, tuple[int, int, int]]], delays: list[int], mode: str) -> None:
         self.ensure_tft_idle()
         self.stop_stream()
-        if self.is_atk_rs6():
-            # Safe virtual preview mode: UI animates without writing unverified HID packets to hardware.
+        if self.is_atk_rs6() and not self.atk_rs6_transport.connected:
+            # Offline virtual preview when physical ATK RS6 is not plugged in.
             return
         self.ensure_connected()
         if self.active_device == "x82-pro-he":
@@ -824,8 +832,11 @@ class StudioState:
                 ]
                 delays = unique_delays
         elif self.is_atk_rs6():
-            # Safe virtual preview mode: no HID packets are written to ATK RS6 hardware.
-            return
+            self.atk_rs6_transport.send_output(build_atk_rs6_mode_packet(mode=ATK_LED_MODE_CUSTOM, brightness=4), delay_ms=6.0)
+            packets = [
+                build_atk_rs6_custom_rgb_packets(f, brightness=4, switch_to_custom=False, include_commit=True)
+                for f in frames
+            ]
         elif self.is_aula_75():
             proto = str(getattr(self.aula75_transport, "protocol_kind", "sinowealth"))
             if proto == "dongle":
@@ -1138,7 +1149,13 @@ def r_save_custom_flash(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.ensure_tft_idle()
     st.stop_stream()
     if st.is_atk_rs6():
-        return {"ok": True, "virtualPreview": True}
+        if not st.atk_rs6_transport.connected:
+            return {"ok": True, "virtualPreview": True}
+        colors = _clean_color_map(body.get("colors"))
+        bright = min(4, max(0, _int(body, "brightness", 4)))
+        pkts = build_atk_rs6_custom_rgb_packets(colors, brightness=bright, switch_to_custom=True, include_commit=True)
+        st.atk_rs6_transport.send_output_sequence(pkts, delay_ms=2.0)
+        return {"ok": True}
     st.ensure_connected()
     colors = _clean_color_map(body.get("colors"))
     if st.is_aula_75():
@@ -1203,7 +1220,18 @@ def r_builtin_mode(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.ensure_tft_idle()
     st.stop_stream()
     if st.is_atk_rs6():
-        return {"ok": True, "virtualPreview": True}
+        if not st.atk_rs6_transport.connected:
+            return {"ok": True, "virtualPreview": True}
+        mode = _int(body, "mode", ATK_LED_MODE_STATIC)
+        color = _clean_rgb(body.get("color", [0, 225, 255]))
+        bright = min(4, max(0, _int(body, "brightness", 4)))
+        speed = min(5, max(0, _int(body, "speed", 3)))
+        direction = _int(body, "direction", 0)
+        st.atk_rs6_transport.send_output(
+            build_atk_rs6_mode_packet(mode=mode, color=color, brightness=bright, speed=speed, direction=direction),
+            delay_ms=5.0,
+        )
+        return {"ok": True}
     st.ensure_connected()
     if st.is_aula_75():
         proto = str(getattr(st.aula75_transport, "protocol_kind", "sinowealth"))
@@ -1310,7 +1338,19 @@ def r_test_slot(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st.ensure_tft_idle()
     st.stop_stream()
     if st.is_atk_rs6():
-        return {"ok": True, "virtualPreview": True}
+        if not st.atk_rs6_transport.connected:
+            return {"ok": True, "virtualPreview": True}
+        slot_raw = body.get("slot")
+        color = _clean_rgb(body.get("color", [255, 255, 255]))
+        black = (0, 0, 0)
+        if slot_raw is None:
+            colors = {str(s): black for s in ATK_RS6_VALID_SLOTS}
+        else:
+            slot = int(slot_raw)
+            colors = {str(s): color for s in ATK_RS6_VALID_SLOTS} if slot == -1 else {str(slot): color}
+        pkts = build_atk_rs6_custom_rgb_packets(colors, brightness=4, switch_to_custom=True, include_commit=True)
+        st.atk_rs6_transport.send_output_sequence(pkts, delay_ms=2.0)
+        return {"ok": True}
     st.ensure_connected()
     slot_raw = body.get("slot")
     color = _clean_rgb(body.get("color", [255, 255, 255]))
