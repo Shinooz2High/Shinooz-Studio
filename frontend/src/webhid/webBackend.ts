@@ -120,8 +120,6 @@ function isAula75TftDevice(id: DeviceId): boolean {
 
 const ATK_VID_PRIMARY = 0x373b;
 const ATK_VID_COMPX = 0x3554;
-const ATK_RS6_UNSUPPORTED_MSG =
-  'ATK RS6 đã được nhận diện (VID 0x373B/0x3554) nhưng giao thức ghi HID riêng của ATK HUB chưa có bản capture thực tế. Vui lòng dùng ATK HUB (https://hub.atk.pro/) để ghi trực tiếp lên phím.';
 
 const ALL_KEYBOARD_FILTERS: Array<{
   vendorId?: number;
@@ -777,10 +775,7 @@ class WebHidStudioBackend {
 
   private guardAtkRs6HardwareWrite(): boolean {
     if (this.activeDevice !== 'atk-rs6') return false;
-    // Never write unverified HID packets to physical hardware; allow offline Web preview/demo mode.
-    if (this.atkRs6Dev?.opened) {
-      throw new Error(ATK_RS6_UNSUPPORTED_MSG);
-    }
+    // Safe virtual preview mode: never send unverified HID packets to physical ATK RS6 hardware.
     return true;
   }
 
@@ -878,8 +873,8 @@ class WebHidStudioBackend {
 
   async readbackLeds(): Promise<{ colors: Record<string, RgbColor> }> {
     await this.stopStream();
-    if (this.activeDevice === 'atk-rs6') {
-      throw new Error(ATK_RS6_UNSUPPORTED_MSG);
+    if (this.guardAtkRs6HardwareWrite()) {
+      return { colors: {} };
     }
     if (isAula75Device(this.activeDevice)) {
       const colors = await this.enqueue(async () => {
@@ -936,8 +931,8 @@ class WebHidStudioBackend {
     color: RgbColor;
     bypassCalibration?: boolean;
   }): Promise<{ ok: boolean }> {
-    if (this.activeDevice === 'atk-rs6') {
-      throw new Error(ATK_RS6_UNSUPPORTED_MSG);
+    if (this.guardAtkRs6HardwareWrite()) {
+      return { ok: true };
     }
     const colors: Record<string, RgbColor> = {};
     if (payload.slot !== null) {

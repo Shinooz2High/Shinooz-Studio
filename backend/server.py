@@ -688,6 +688,9 @@ class StudioState:
     def start_stream(self, frames: list[dict[str, tuple[int, int, int]]], delays: list[int], mode: str) -> None:
         self.ensure_tft_idle()
         self.stop_stream()
+        if self.is_atk_rs6():
+            # Safe virtual preview mode: UI animates without writing unverified HID packets to hardware.
+            return
         self.ensure_connected()
         if self.active_device == "x82-pro-he":
             # X82 Pro HE (lightXX) has 5 independent onboard UserPicture Flash slots (layer 0..4).
@@ -821,7 +824,8 @@ class StudioState:
                 ]
                 delays = unique_delays
         elif self.is_atk_rs6():
-            self.atk_rs6_transport.require_protocol_capture()
+            # Safe virtual preview mode: no HID packets are written to ATK RS6 hardware.
+            return
         elif self.is_aula_75():
             proto = str(getattr(self.aula75_transport, "protocol_kind", "sinowealth"))
             if proto == "dongle":
@@ -1133,10 +1137,10 @@ def r_save_custom_flash(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st = h.state
     st.ensure_tft_idle()
     st.stop_stream()
+    if st.is_atk_rs6():
+        return {"ok": True, "virtualPreview": True}
     st.ensure_connected()
     colors = _clean_color_map(body.get("colors"))
-    if st.is_atk_rs6():
-        st.atk_rs6_transport.require_protocol_capture()
     if st.is_aula_75():
         bright = min(4, max(0, _int(body, "brightness", 4)))
         proto = str(getattr(st.aula75_transport, "protocol_kind", "sinowealth"))
@@ -1198,9 +1202,9 @@ def r_builtin_mode(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st = h.state
     st.ensure_tft_idle()
     st.stop_stream()
-    st.ensure_connected()
     if st.is_atk_rs6():
-        st.atk_rs6_transport.require_protocol_capture()
+        return {"ok": True, "virtualPreview": True}
+    st.ensure_connected()
     if st.is_aula_75():
         proto = str(getattr(st.aula75_transport, "protocol_kind", "sinowealth"))
         mode = _int(body, "mode", 0)
@@ -1282,9 +1286,9 @@ def r_readback(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st = h.state
     st.ensure_tft_idle()
     st.stop_stream()
-    st.ensure_connected()
     if st.is_atk_rs6():
-        st.atk_rs6_transport.require_protocol_capture()
+        return {"colors": {}, "raw": {}, "virtualPreview": True}
+    st.ensure_connected()
     if st.is_aula_75():
         colors = st.aula75_transport.readback_custom_rgb()
         return {"colors": colors, "raw": colors}
@@ -1305,12 +1309,12 @@ def r_test_slot(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     st = h.state
     st.ensure_tft_idle()
     st.stop_stream()
+    if st.is_atk_rs6():
+        return {"ok": True, "virtualPreview": True}
     st.ensure_connected()
     slot_raw = body.get("slot")
     color = _clean_rgb(body.get("color", [255, 255, 255]))
     black = (0, 0, 0)
-    if st.is_atk_rs6():
-        st.atk_rs6_transport.require_protocol_capture()
     if st.is_aula_75():
         if slot_raw is None:
             colors = {str(s): black for s in AULA_75_VALID_SLOTS}
@@ -1536,8 +1540,7 @@ def _require_he_device(st: StudioState) -> tuple[str, Any]:
         return ("aula", st.aula_transport)
     if st.is_atk_rs6():
         st.stop_stream()
-        st.ensure_connected()
-        st.atk_rs6_transport.require_protocol_capture()
+        return ("atk_preview", st.atk_rs6_transport)
     raise ApiError(
         400,
         "Tính năng Hall Effect chỉ áp dụng khi đang chọn bàn phím Hall Effect (X82 Pro HE, Aula WIN 60 HE hoặc ATK RS6).",
@@ -1550,6 +1553,8 @@ def r_he_apply(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     if not isinstance(entries, list) or not entries:
         raise ApiError(400, "Thiếu danh sách phím cần áp dụng Hall Effect.")
 
+    if kind == "atk_preview":
+        return {"ok": True, "applied": len(entries), "travelScale": 100, "virtualPreview": True}
     if kind == "aula":
         proto = str(getattr(tr, "protocol_kind", "hed"))
         parsed: list[dict[str, Any]] = []
@@ -1651,6 +1656,8 @@ def r_he_socd(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     except (KeyError, TypeError, ValueError) as exc:
         raise ApiError(400, "Thiếu matrixIndexA / matrixIndexB cho SOCD.") from exc
     enable = bool(body.get("enable", True))
+    if kind == "atk_preview":
+        return {"ok": True, "enable": enable, "virtualPreview": True}
     if kind == "aula":
         proto = str(getattr(tr, "protocol_kind", "hed"))
         if proto == "magnet":
@@ -1673,6 +1680,8 @@ def r_he_socd(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
 def r_he_polling_rate(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     kind, tr = _require_he_device(h.state)
     hz = _int(body, "hz", 8000)
+    if kind == "atk_preview":
+        return {"ok": True, "hz": hz, "virtualPreview": True}
     if kind == "aula":
         proto = str(getattr(tr, "protocol_kind", "hed"))
         if proto == "hed":
@@ -1687,6 +1696,8 @@ def r_he_polling_rate(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
 def r_he_profile(h: StudioRequestHandler, body: dict[str, Any]) -> Any:
     kind, tr = _require_he_device(h.state)
     profile = _int(body, "profile", 0)
+    if kind == "atk_preview":
+        return {"ok": True, "profile": profile, "virtualPreview": True}
     if kind == "aula":
         return {"ok": True, "profile": profile, "protocol": str(getattr(tr, "protocol_kind", "hed"))}
     pkt = build_ry_profile_packet(profile)
